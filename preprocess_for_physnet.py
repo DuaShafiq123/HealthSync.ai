@@ -7,7 +7,7 @@ Why our own script:
     OpenCV and NumPy. So this script contains an EXACT copy of the toolbox's
     preprocessing code (rPPG-Toolbox commit b7500b8, files
     dataset/data_loader/BaseLoader.py and UBFCrPPGLoader.py).
-    The output files are the same files the toolbox would make, so on RunPod we
+    The output files are the same files the toolbox would make, so on Kaggle we
     set DO_PREPROCESS: False and the toolbox uses them directly.
 
 Settings (same as the toolbox config UBFC-rPPG_UBFC-rPPG_PURE_PHYSNET_BASIC.yaml):
@@ -34,10 +34,10 @@ Input:
 Output:
     PreprocessedData/<EXP_DATA_NAME>/subjectX_input0.npy, subjectX_label0.npy, ...
     PreprocessedData/preprocess_report.csv
-    PreprocessedData_PhysNet.zip   (only with --zip; this is the file we upload to RunPod)
+    PreprocessedData_PhysNet.zip   (only with --zip; this is the file we upload to Kaggle)
 
 All 42 subjects are prepared. The train / validation / test split is chosen
-later on RunPod, so it does not change anything here.
+later on Kaggle, so it does not change anything here.
 
 Usage:
     python preprocess_for_physnet.py                      # all subjects
@@ -58,7 +58,7 @@ from math import ceil
 import cv2
 import numpy as np
 
-# ---------------- Settings (do not change: they must match the RunPod training config) ----------------
+# ---------------- Settings (do not change: they must match the training config) ----------------
 DATASET_NAME = "UBFC-rPPG"
 DATA_TYPE = ["DiffNormalized"]
 DATA_AUG = ["None"]

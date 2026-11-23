@@ -156,17 +156,17 @@ Result (20 Nov 2026, Dua's laptop): all 42 subjects resampled; every subject has
 Status: ACTIVE
 D-21: Train PhysNet, and prepare the videos with our own copy of the toolbox code
 Date / who: 21 Nov 2026, team (preprocess_for_kaggle.py, renamed preprocess_for_physnet.py in D-22; check_face_box.py)
-Decision: The deep model is PhysNet (rPPG-Toolbox), with the settings of the toolbox config UBFC-rPPG_UBFC-rPPG_PURE_PHYSNET_BASIC.yaml (DiffNormalized, 128-frame chunks, one fixed face box made 1.5x larger, 72x72). The videos are prepared on our laptop with preprocess_for_kaggle.py, then uploaded to Kaggle as one zip. (Kaggle part REPLACED by D-22: we train on RunPod.)
+Decision: The deep model is PhysNet (rPPG-Toolbox), with the settings of the toolbox config UBFC-rPPG_UBFC-rPPG_PURE_PHYSNET_BASIC.yaml (DiffNormalized, 128-frame chunks, one fixed face box made 1.5x larger, 72x72). The videos are prepared on our laptop with preprocess_for_kaggle.py, then uploaded to Kaggle as one zip. (Kaggle part REPLACED by D-22: we train on RunPod. Then back to Kaggle in D-26.)
 Why: PhysNet is simple, works well on UBFC and makes the smallest files (about 5 GB). The toolbox itself needs Python 3.8 and mamba, which do not install on Windows, so the script copies the toolbox's preparation code exactly (commit b7500b8).
 One change from the toolbox, the face box: The toolbox runs a loose Haar detector on the first frame only and keeps the biggest box. On subject 1 it found 2 "faces" and picked the wrong one (chin, neck and chest). So the script uses the face rule of our POS pipeline instead (D-03, D-05): grey image, minNeighbors 5, faces at least 80 x 80, biggest face in each of the first 30 frames, median box. The script compares every box with the box in outputs/frozen_run_log.txt (the box that gave our POS results) and lists subjects that differ by more than 20 px, or have no POS box (subject 4), to check by picture with check_face_box.py. Pictures stay in PreprocessedData/face_check/ and are never committed or shared.
 Evidence: On test videos, with the same face box, the script and the real toolbox made byte-for-byte identical files (10 of 10). Subject 1: toolbox box was on the chin and neck; the POS box [286, 184, 147, 147] is on the face, and POS got 0.32 BPM error on subject 1.
-Status: ACTIVE (except the Kaggle part, see D-22)
+Status: ACTIVE (where we train: see D-26)
 D-22: Train PhysNet on RunPod, not Kaggle
 Date / who: 23 Nov 2026, team
 Decision: PhysNet is trained on a RunPod GPU machine instead of Kaggle. The videos are still prepared on our laptop (D-21) and uploaded to RunPod as one zip. On RunPod we install the real rPPG-Toolbox at commit b7500b8 (the same version our preparation code copies) and train with DO_PREPROCESS: False, so it uses our prepared files. preprocess_for_kaggle.py is renamed to preprocess_for_physnet.py; the code and the files it makes did not change.
 Why: A friend of the team has RunPod credits. RunPod is a normal Linux machine, so the toolbox (Python 3.8 and mamba) installs there, and we can run its own training code directly.
 Rule: Keep data and results in /workspace (the part of the pod that is kept when the pod stops), and stop the pod when it is not training, because it uses credits every hour it runs.
-Status: ACTIVE
+Status: REPLACED by D-26 (23 Nov 2026: we train on Kaggle after all)
 D-23: Preparation result: all 42 subjects ready, face box check passed
 Date / who: 23 Nov 2026, Dua (preprocess_for_physnet.py --out D:\pp --zip)
 Decision: Use this run as the training data: 42 subjects, 0 failed, 633 pieces of 128 frames (1266 .npy files, 5.0 GB), zipped as PreprocessedData_PhysNet.zip.
@@ -191,6 +191,24 @@ Date / who: 23 Nov 2026, Dua
 Decision: Install the toolbox's requirements without mamba-ssm and causal-conv1d, and delete the one line import neural_methods.trainer.PhysMambaTrainer in neural_methods/trainer/__init__.py. Everything else is the toolbox at commit b7500b8.
 Why: mamba is only used by a different model (PhysMamba). But main.py loads every trainer when it starts, so without mamba the toolbox does not start. Building mamba needs a long CUDA compile that often fails. PhysNet does not use mamba at all, so removing it does not change PhysNet.
 Evidence: neural_methods/model/PhysMamba.py is the only toolbox file that imports mamba_ssm. On 23 Nov 2026 the toolbox main.py with this line removed ran our config from start to end on fake data in our exact file format (2 epochs, CPU): it read our 3 lists, trained, chose the best epoch on validation, tested, and saved predictions for exactly our 10 test subjects. See RUNPOD.md.
+Status: REPLACED by D-26. The mamba line is still removed on Kaggle; the rest of this RunPod install is no longer used.
+D-26: Train PhysNet on Kaggle after all (replaces D-22 and D-25)
+Date / who: 23 Nov 2026, team
+Decision: PhysNet is trained on Kaggle, not RunPod. Everything else stays the same: the prepared data (D-23), the split (D-24), and the toolbox at commit b7500b8.
+PreprocessedData_PhysNet.zip is uploaded as a private Kaggle dataset.
+kaggle_train_physnet.ipynb does everything: it finds the data, gets the toolbox, makes our lists, fills in our config, trains, tests and saves the results. Steps are in KAGGLE.md.
+GPU: T4 (the toolbox trains on one GPU).
+Changes needed for Kaggle, and why each one does not change PhysNet:
+Kaggle's own Python and libraries (PyTorch, NumPy, SciPy, OpenCV) instead of the toolbox's old Python 3.8 versions, which do not install on Kaggle's newer Python. Only the missing packages are installed: yacs mat73 neurokit2 thop tensorboardX.
+The mamba line is removed from neural_methods/trainer/__init__.py (same reason as D-25: PhysNet does not use mamba).
+2 data-loading helper processes instead of 16 (num_workers in main.py). Kaggle has only 4 CPUs, and our test machine ran out of memory with 16. This changes only how fast files are read, not which data is used or its order.
+Config paths: the data folder is filled in by the notebook, because Kaggle decides where an uploaded dataset appears.
+Why: Team decision. Kaggle is free and needs no credits. Training on a T4 is slower than on RunPod (estimated about 1–2 hours instead of 30–60 minutes), which is fine.
+Rules:
+The Kaggle dataset and notebook stay Private: the data contains faces (D-02).
+The notebook keeps the face data in /tmp, which Kaggle does not save. Only results go to /kaggle/working (the notebook output).
+Delete the Kaggle dataset when the project no longer needs it.
+Evidence: On 23 Nov 2026 the whole notebook ran from start to end on fake data in our exact file format (2 epochs, CPU). It found the data both unzipped and as a zip, made the lists (27 / 5 / 10 subjects), trained, chose the best epoch on validation, tested, and saved predictions for exactly our 10 test subjects. Not tested: the real run on a Kaggle GPU.
 Status: ACTIVE
 Open decisions (not decided yet)
 ID	Question	Notes

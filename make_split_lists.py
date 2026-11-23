@@ -15,8 +15,8 @@ The split (by subject, so all pieces of one subject are in the same list):
             POS is scored on the same 10 subjects for a fair comparison.
     TRAIN = the other 27 unseen subjects.
 
-Run this ON RUNPOD, after unzipping the data:
-    python make_split_lists.py --cached /workspace/data/PreprocessedData/<long folder name> --out /workspace/data/DataFileLists
+The Kaggle notebook kaggle_train_physnet.ipynb runs this for you (D-26). By hand:
+    python make_split_lists.py --cached <folder with the .npy files> --out <folder for the lists>
 
 It writes train.csv, valid.csv, test.csv and split_summary.txt in --out.
 It stops with an error if a subject is missing, listed twice, or a label file is missing.

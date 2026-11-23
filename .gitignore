@@ -14,3 +14,6 @@ DATASET_2_30fps/
 # Prepared PhysNet files and zips (contain faces, never commit)
 PreprocessedData/
 *.zip
+
+# Trained PhysNet model files (D-26): keep on the laptop, too big for Git
+*.pth
