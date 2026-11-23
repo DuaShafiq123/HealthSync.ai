@@ -1,7 +1,7 @@
 """
-Check which face box preprocess_for_kaggle.py uses, by saving a picture.
+Check which face box preprocess_for_physnet.py uses, by saving a picture.
 
-It uses EXACTLY the same face rule as preprocess_for_kaggle.py (our POS rule,
+It uses EXACTLY the same face rule as preprocess_for_physnet.py (our POS rule,
 D-05 / D-21): biggest face in each of the first 30 frames, median box,
 then made 1.5x larger. On the first frame it draws:
     RED boxes   = every face the detector found in the first frame
@@ -23,8 +23,8 @@ import sys
 import cv2
 import numpy as np
 
-from preprocess_for_kaggle import (HAAR_FILE, LARGE_BOX_COEF, N_INIT_FRAMES, RESIZE_H, RESIZE_W,
-                                   enlarge_box, find_face_box, find_faces)
+from preprocess_for_physnet import (HAAR_FILE, LARGE_BOX_COEF, N_INIT_FRAMES, RESIZE_H, RESIZE_W,
+                                    enlarge_box, find_face_box, find_faces)
 
 
 def read_first_frames(video, n):
