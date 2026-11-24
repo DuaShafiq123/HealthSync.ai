@@ -1,0 +1,4 @@
+train: 27 subjects, 409 pieces, subjects [4, 5, 9, 10, 11, 12, 16, 17, 18, 20, 23, 24, 26, 27, 31, 34, 35, 36, 37, 38, 39, 40, 43, 44, 46, 48, 49]
+valid: 5 subjects, 72 pieces, subjects [1, 3, 8, 13, 22]
+test: 10 subjects, 152 pieces, subjects [14, 15, 25, 30, 32, 33, 41, 42, 45, 47]
+total: 42 subjects, 633 pieces

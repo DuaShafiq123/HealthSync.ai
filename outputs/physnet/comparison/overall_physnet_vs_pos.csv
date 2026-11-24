@@ -1,0 +1,5 @@
+reference,method,subjects,windows,MAE_all_windows,RMSE_all_windows,Pearson_r,mean_MAE_per_subject,subjects_MAE_le_5
+cleaned wave (MAIN),POS,10,327,3.159,5.292,0.902,3.336,7
+cleaned wave (MAIN),PhysNet,10,327,0.863,1.585,0.993,0.836,10
+original wave,POS,10,327,3.671,6.016,0.871,3.81,7
+original wave,PhysNet,10,327,1.784,4.203,0.942,1.697,9

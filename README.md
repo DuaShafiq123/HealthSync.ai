@@ -108,6 +108,7 @@ If DATASET_2 is somewhere else, add `--root <path>` to `rppg_frozen.py`, `analyz
 | `configs/physnet_ubfc_healthsync.yaml` | PhysNet training config for the toolbox (D-24); the notebook fills in the data folder |
 | `kaggle_train_physnet.ipynb` | Kaggle notebook that trains and tests PhysNet from start to end (D-26) |
 | `KAGGLE.md` | Step-by-step PhysNet training on Kaggle |
+| `compare_physnet_pos.py` | Scores PhysNet exactly like POS (same windows, beat counting and references) on the 10 test subjects (D-28) |
 
 ## Ground rules
 

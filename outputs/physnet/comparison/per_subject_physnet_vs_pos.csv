@@ -1,0 +1,11 @@
+subject,windows,pos_MAE_clean,physnet_MAE_clean,timing_check_MAE
+subject14,32,2.328,2.417,0.05
+subject15,36,1.696,0.138,1.697
+subject25,27,13.909,0.221,0.066
+subject30,32,1.192,0.1,0.049
+subject32,32,0.399,1.446,0.102
+subject33,36,0.495,1.786,0.223
+subject41,36,6.584,1.987,3.726
+subject42,32,0.133,0.075,0.051
+subject45,32,6.121,0.093,0.087
+subject47,32,0.501,0.1,0.086

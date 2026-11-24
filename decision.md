@@ -262,6 +262,33 @@ All tests below were done in `explore.ipynb` on the debug subjects (see D-10).
   - `make_split_lists.py` now checks every label file exactly the way the toolbox finds it, and stops with a clear message if the data path contains the word "input". So this problem now stops in cell 5, before training.
 - **Evidence:** On 24 Nov 2026 the fixed notebook ran from start to end on fake data placed at the same path as on Kaggle (`.../kaggle/input/datasets/k230825duashafiq/healthsync-ubfc-physnet/...`, read-only): lists 27 / 6 / 11 pieces, 2 epochs trained, best epoch chosen, test done, predictions saved. The old version fails on the same path.
 - **Status:** ACTIVE
+
+---
+
+## Part 6: PhysNet results
+
+### D-28: PhysNet result, scored the same way as POS
+- **Date / who:** 24 Nov 2026, Dua (Kaggle run in an interactive session, T4 GPU; `compare_physnet_pos.py`)
+- **Training:** 30 epochs in 35 minutes. Validation loss fell from 0.33 to **0.102 (best epoch 23)** and stayed about flat to the end (0.108), so the best epoch was not a lucky single point. Training loss kept falling (0.03 at the end): the model fits the training faces better than new faces, but validation did not rise. Plot: `outputs/physnet/HealthSync_UBFC_physnet_losses.pdf`.
+- **The toolbox's own test score is NOT our result:** it says MAE 0.0, Pearson 1.0. We checked the saved predictions: they are real and differ from the true pulse (wave match 0.26–0.95 per subject). The toolbox gives one heart rate per whole video, in steps of about 0.9 BPM (FFT), and all 10 test subjects landed in the right step, so it rounds to 0. This number must not be quoted.
+- **Input file:** the toolbox's `HealthSync_UBFC_physnet_outputs.pickle` needs PyTorch to open, so its numbers were also saved as `HealthSync_UBFC_physnet_outputs.npz` (plain NumPy, `--make-npz`). Both give exactly the same result; our laptops use the `.npz`.
+- **Fair comparison (answers O-10):** `compare_physnet_pos.py` scores PhysNet exactly like POS: the same 30-second POS windows, the same filter and beat counting (`rppg_frozen.bandpass`, `peak_rate`), the same references, only the 10 test subjects (D-24), only windows where both have a value. Timing check: PhysNet's own true pulse in the same windows is on average 0.67 BPM from our cleaned reference, so the windows line up.
+
+| Reference | Method | Windows | MAE (BPM) | RMSE | Pearson r | Subjects ≤ 5 BPM |
+|---|---|---|---|---|---|---|
+| Cleaned wave (MAIN) | POS | 327 | 3.16 | 5.29 | 0.902 | 7 / 10 |
+| Cleaned wave (MAIN) | **PhysNet** | 327 | **0.86** | 1.59 | 0.993 | 10 / 10 |
+| Original wave | POS | 327 | 3.67 | 6.02 | 0.871 | 7 / 10 |
+| Original wave | **PhysNet** | 327 | **1.78** | 4.20 | 0.942 | 9 / 10 |
+
+- **Per subject (cleaned reference, MAE in BPM):** PhysNet is much better on the 3 subjects where POS failed: 25 (13.91 → 0.22), 41 (6.58 → 1.99), 45 (6.12 → 0.09). POS is slightly better on 32 (0.40 vs 1.45) and 33 (0.50 vs 1.79). File: `outputs/physnet/comparison/per_subject_physnet_vs_pos.csv`.
+- **Limits (must be said with the result):**
+  - Only **10 test subjects** (about 5 minutes of video in total).
+  - **Same dataset:** PhysNet was trained on 27 other UBFC subjects with the same camera, room and light. POS was not trained at all. A good UBFC result does not show that PhysNet works on other cameras or people; PURE / MMPD and our own recordings must test that (O-06).
+  - The cleaned reference still needs the supervisor's approval (O-01), so the original-reference row is shown next to it.
+  - On these 10 subjects POS has 3.16 BPM, higher than its 2.86 BPM on all 37 unseen subjects, because 3 of its failures are in this test set.
+- **Decision:** PhysNet (epoch 23) is our deep model for UBFC. Report it with the table above and its limits, never with the toolbox's 0.0. Model file `HealthSync_UBFC_physnet_Epoch23.pth` stays on our laptops (not in Git, D-26).
+- **Status:** ACTIVE
 ---
 
 ## Open decisions (not decided yet)
@@ -277,4 +304,4 @@ All tests below were done in `explore.ipynb` on the debug subjects (see D-10).
 | O-07 | **Reference sensor** for our own phone recordings | Polar H10 (about PKR 40,000) or finger oximeter (about PKR 4,000). |
 | O-08 | **Subject 24** gives 4.19 on Mehroz's laptop vs 4.03 in our CSV | On 17 Nov Abeera's laptop also gave 4.03 (same as Dua's), so Mehroz's local `subject24/ground_truth.txt` probably differs. Mehroz should compare his file with Abeera's. Subject 24 also changed the most after cleaning (1.34 → 2.58 BPM), together with subject 46 (0.48 → 2.22). |
 | O-09 | **Remove the face images from old Git history** | Needs `git filter-repo` and a force push; everyone must clone again afterwards. Team must agree first. |
-| O-10 | **How to compare PhysNet with POS fairly** | The toolbox gives one heart rate per test video (FFT over the whole video). POS gives one per 30 s window (peak counting) against the cleaned wave reference. Before comparing, both must be scored the same way on the same 10 test subjects (D-24). The toolbox saves its predictions (`saved_test_outputs/*.pickle`), so we can score PhysNet our way later. |
+| O-10 | ~~How to compare PhysNet with POS fairly~~ | **Answered in D-28** (`compare_physnet_pos.py`: same windows, same beat counting, same references, same 10 test subjects). |
