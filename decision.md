@@ -252,6 +252,16 @@ All tests below were done in `explore.ipynb` on the debug subjects (see D-10).
   - Delete the Kaggle dataset when the project no longer needs it.
 - **Evidence:** On 23 Nov 2026 the whole notebook ran from start to end on fake data in our exact file format (2 epochs, CPU). It found the data both unzipped and as a zip, made the lists (27 / 5 / 10 subjects), trained, chose the best epoch on validation, tested, and saved predictions for exactly our 10 test subjects. Not tested: the real run on a Kaggle GPU.
 - **Status:** ACTIVE
+
+### D-27: On Kaggle, read the data through a link whose path has no word "input"
+- **Date / who:** 24 Nov 2026, Dua
+- **What went wrong:** The first real Kaggle run (version 1, 24 Nov) loaded our 3 lists correctly (409 / 72 / 152 pieces) and then failed at the start of epoch 0 with `FileNotFoundError: /kaggle/label/datasets/.../subject36_label9.npy`.
+- **Why:** The toolbox finds each label file by replacing the word `input` with `label` in the **whole** path (`BaseLoader.py` line 594, commit b7500b8), not only in the file name. Kaggle keeps datasets in `/kaggle/input/...`, so the folder name was changed too, to `/kaggle/label/...`, which does not exist. Our fake-data test did not catch this because its folder path had no word "input".
+- **Decision:**
+  - The notebook makes a link (shortcut) to the data folder at `/tmp/healthsync/data_link/<folder name>` and the toolbox reads the data through it. No data is copied or changed.
+  - `make_split_lists.py` now checks every label file exactly the way the toolbox finds it, and stops with a clear message if the data path contains the word "input". So this problem now stops in cell 5, before training.
+- **Evidence:** On 24 Nov 2026 the fixed notebook ran from start to end on fake data placed at the same path as on Kaggle (`.../kaggle/input/datasets/k230825duashafiq/healthsync-ubfc-physnet/...`, read-only): lists 27 / 6 / 11 pieces, 2 epochs trained, best epoch chosen, test done, predictions saved. The old version fails on the same path.
+- **Status:** ACTIVE
 ---
 
 ## Open decisions (not decided yet)

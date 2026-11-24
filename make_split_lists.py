@@ -71,10 +71,17 @@ def main():
     if no_files:
         sys.exit("These subjects are in a split but have no files: " + str(no_files))
 
-    # 3. Every input file needs its label file (the toolbox finds it by replacing "input" with "label").
+    # 3. Every input file needs its label file. The toolbox finds it by replacing the word
+    #    "input" with "label" in the WHOLE path (BaseLoader.py line 594, commit b7500b8),
+    #    so we check it the exact same way. A folder with "input" in its name (like
+    #    /kaggle/input) would break this, so stop with a clear message (D-27).
+    if "input" in cached:
+        sys.exit("The folder path contains the word 'input': " + cached + "\n"
+                 "The toolbox would look for the label files in a wrong folder. "
+                 "Use a link (shortcut) to this folder at a path without 'input' (see D-27).")
     for paths in files_by_subject.values():
         for p in paths:
-            label = os.path.join(os.path.dirname(p), os.path.basename(p).replace("input", "label"))
+            label = p.replace("input", "label")
             if not os.path.exists(label):
                 sys.exit("Label file missing: " + label)
 

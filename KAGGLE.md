@@ -34,7 +34,8 @@ The data contains real faces (D-02): the dataset and the notebook must stay **Pr
 Run only the first two code cells (click each, then the ▶ button):
 
 - Cell 1 must show `GPU available: True` and `GPU: Tesla T4`.
-- Cell 2 must show `.npy files: 1266 (expected 1266 )`.
+- Cell 2 must show `Data found at: /kaggle/input/...`, then `Data folder: /tmp/healthsync/data_link/...`
+  and `.npy files: 1266 (expected 1266 )`.
 
 If both are right, click **Stop session** (top bar) so it does not use GPU hours while idle.
 
@@ -78,6 +79,9 @@ For any other error, copy the **last 30 lines** of the log and send them.
 ## Tested
 
 On 23 Nov 2026 the whole notebook ran from start to end on fake data in exactly our file format
-(42 subjects, 2 epochs, CPU), both with the data unzipped and as a zip. It made our lists, trained,
-chose the best epoch on validation, tested, and saved predictions for exactly our 10 test subjects.
-Not tested: the real run on a Kaggle GPU.
+(42 subjects, 2 epochs, CPU), both with the data unzipped and as a zip.
+
+The first real Kaggle run (24 Nov) failed at the start of training: the toolbox changes the word
+"input" to "label" in the whole path, and Kaggle's data is in `/kaggle/input/...` (D-27). Fixed: the
+notebook now reads the data through a link at `/tmp/healthsync/data_link/`. On 24 Nov the fixed notebook
+ran from start to end on fake data placed at the same path as on Kaggle (read-only).
