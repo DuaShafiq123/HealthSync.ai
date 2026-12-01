@@ -87,11 +87,36 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - **Decision:** From the same 4-group model, also report Normal vs Abnormal (MI, HB and PMI together): accuracy, sensitivity, specificity.
 - **Why:** This is the main screening question ("should this person see a doctor?"), and it has more data per group (142 vs 349), so the result is more stable.
 
+### D15 - Team will try to finish Part B too (2 Dec 2026)
+- **Decision:** Aim to finish Part A and Part B before 7 Dec.
+- **Rule kept from D4:** Part A comes first. Start Part B only when Part A is fully done (results, Grad-CAM, demo).
+- **Change to the Part B plan:** PMcardio is one 33.9 GB zip file, too big to download and upload in time. New plan: download the PTB-XL signals directly inside Kaggle (no laptop download), draw ECG images from them in the same layout as our dataset, and take labels from the PTB-XL label file. Final Part B dataset choice to be confirmed before starting.
+
+## Part A results (2 Dec 2026, first full run on Kaggle)
+- **Data:** 491 different images, 5-fold cross-validation, 20 epochs per fold, about 7 s per epoch on GPU T4.
+- **4 groups:** accuracy **0.933 +- 0.023**, macro F1 **0.904 +- 0.012** (mean +- std over folds). On all 491 images together: accuracy 0.933, macro F1 0.907.
+
+  | Group | Recall | Precision | F1 |
+  |---|---|---|---|
+  | Normal | 0.993 (141/142) | 0.953 | 0.972 |
+  | MI | 0.867 (26/30) | 0.812 | 0.839 |
+  | Abnormal Heartbeat | 0.918 (214/233) | 0.968 | 0.943 |
+  | History of MI | 0.895 (77/86) | 0.856 | 0.875 |
+
+- **Normal vs Abnormal:** accuracy **0.984**, sensitivity **0.983** (6 of 349 abnormal missed), specificity **0.986** (2 of 142 normal wrongly flagged).
+- **Most common mistake:** Abnormal Heartbeat and History of MI mixed up (16 images).
+- **Shortcut checks:**
+  - Grad-CAM: red areas are on the heart waves (mostly the chest leads V1-V6, and lead III), not on text or empty grid.
+  - Covering the left 5% of every image (calibration marks and lead names) did not change the score (accuracy 0.933 -> 0.933; 2 of 491 predictions changed).
+- **Limits:** One hospital, one ECG machine, clean scans. MI has only 30 images, so its score is less reliable. Labels were not checked by us.
+
 ---
 
 ## Open items
-- [ ] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
-- [ ] Check Grad-CAM: does the model look at the heart waves?
-- [ ] Check the near-copy report in step 4 (images that look almost the same but are not exact copies).
-- [ ] Add the results (accuracy, macro F1, sensitivity, specificity) here after training.
+- [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
+- [x] Check Grad-CAM: does the model look at the heart waves?
+- [x] Check the near-copy report in step 4 (result: 0 near-copies).
+- [x] Add the results (accuracy, macro F1, sensitivity, specificity) here after training.
+- [ ] Add the left-side masking test as a permanent cell in the notebook.
+- [ ] Test the demo on real phone photos of ECG papers.
 - [ ] FYP-2: find the red grid in real phone photos automatically (the fixed 20% / 4% crop only works for straight scans).
