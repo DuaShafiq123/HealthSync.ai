@@ -1,0 +1,37 @@
+{
+  "classes": [
+    "Normal",
+    "MI",
+    "HB",
+    "PMI"
+  ],
+  "class_names": {
+    "Normal": "Normal",
+    "MI": "Myocardial Infarction",
+    "HB": "Abnormal Heartbeat",
+    "PMI": "History of MI"
+  },
+  "img_h": 320,
+  "img_w": 576,
+  "crop_top_fraction": 0.2,
+  "crop_bottom_fraction": 0.04,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "blur_min": 1835.1034091141873,
+  "conf_min": 0.6,
+  "n_folds": 5,
+  "images_used": 491,
+  "cv_accuracy_4class": 0.9327902240325866,
+  "cv_macro_f1_4class": 0.9072136870139607,
+  "cv_accuracy_binary": 0.9837067209775967,
+  "sensitivity": 0.9828080229226361,
+  "specificity": 0.9859154929577465
+}
