@@ -19,3 +19,4 @@ PreprocessedData/
 *.pth
 ecg_module/data/
 ecg_module/models/
+ecg_module/.venv-ecg/

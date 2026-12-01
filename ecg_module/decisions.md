@@ -110,6 +110,14 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
   - Covering the left 5% of every image (calibration marks and lead names) did not change the score (accuracy 0.933 -> 0.933; 2 of 491 predictions changed).
 - **Limits:** One hospital, one ECG machine, clean scans. MI has only 30 images, so its score is less reliable. Labels were not checked by us.
 
+### D16 - Part B design: PTB-XL drawn as ECG images, Normal vs Abnormal (2 Dec 2026)
+- **Why Part B:** A teammate pointed out that 491 ECGs from one hospital is very little data. The real question is not size in GB but how many different patients and places the data comes from.
+- **Data:** PTB-XL (Germany, 21,799 ECGs from 18,869 patients, labels by cardiologists). PTB-XL gives signals, so we draw them as ECG report images in the same layout as Mendeley (3 x 4 leads + long lead II, pink grid, 25 mm/s, 10 mm/mV).
+- **Labels:** Normal = only NORM. Abnormal = MI, STTC, CD or HYP without NORM. ECGs with no diagnosis, or NORM mixed with something else, are left out.
+- **Split:** PTB-XL's own folds keep each patient in one fold: train from folds 1-8 (3,000 Normal + 3,000 Abnormal), watch fold 9, test on fold 10 (500 + 500).
+- **Two tests:** (1) Part A model on PTB-XL test ECGs, (2) new Part B model on all 491 Mendeley ECGs. This shows, with data, how much the bigger dataset helps on ECGs from another country.
+- **Download:** inside Kaggle (no laptop download). If the full zip fails, only the needed ECG files are downloaded.
+
 ---
 
 ## Open items
