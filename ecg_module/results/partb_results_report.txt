@@ -1,0 +1,11 @@
+Normal vs Abnormal. AUC = how well the model ranks abnormal above normal (0.5 = guessing, 1.0 = perfect).
+
+                           model                         tested on accuracy sensitivity specificity   auc
+Part A (trained on 491 Mendeley)  Mendeley (5-fold, same hospital)    0.984       0.983       0.986     -
+Part A (trained on 491 Mendeley) PTB-XL test (1000, other country)    0.670       0.744       0.596 0.749
+ Part B (trained on 6000 PTB-XL)  PTB-XL test (1000, same country)    0.868       0.820       0.916 0.940
+ Part B (trained on 6000 PTB-XL)     Mendeley (491, other country)    0.764       0.768       0.754 0.848
+
+Part A on PTB-XL: missed 128/500, false alarms 202/500
+Part B on PTB-XL: missed 90/500, false alarms 42/500
+Part B on Mendeley: missed 81/349, false alarms 35/142

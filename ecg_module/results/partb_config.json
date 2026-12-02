@@ -1,0 +1,39 @@
+{
+  "task": "binary",
+  "classes": [
+    "Normal",
+    "Abnormal"
+  ],
+  "img_h": 320,
+  "img_w": 576,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "train_ecgs": 6000,
+  "test_ecgs_ptbxl": 1000,
+  "partA_on_ptbxl": {
+    "accuracy": 0.67,
+    "sensitivity": 0.744,
+    "specificity": 0.596,
+    "auc": 0.7494839999999999
+  },
+  "partB_on_ptbxl": {
+    "accuracy": 0.868,
+    "sensitivity": 0.82,
+    "specificity": 0.916,
+    "auc": 0.9400339999999999
+  },
+  "partB_on_mendeley": {
+    "accuracy": 0.7637474541751528,
+    "sensitivity": 0.7679083094555874,
+    "specificity": 0.7535211267605634,
+    "auc": 0.8479357520481052
+  }
+}
