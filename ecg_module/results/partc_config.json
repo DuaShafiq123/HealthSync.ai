@@ -1,0 +1,71 @@
+{
+  "model": "EfficientNet-B0 with two outputs (head4: 4 groups, head2: Normal/Abnormal)",
+  "classes4": [
+    "Normal",
+    "MI",
+    "HB",
+    "PMI"
+  ],
+  "classes2": [
+    "Normal",
+    "Abnormal"
+  ],
+  "img_h": 320,
+  "img_w": 576,
+  "mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "crop_top_fraction": 0.2,
+  "crop_bottom_fraction": 0.04,
+  "epochs": 10,
+  "mendeley_per_epoch": 1000,
+  "ptbxl_per_epoch": 3000,
+  "ptbxl_train_ecgs": 8000,
+  "ptbxl_test_ecgs": 1000,
+  "rhythm_problem_codes": [
+    "AFIB",
+    "AFLT",
+    "BIGU",
+    "PACE",
+    "PRC(S)",
+    "PSVT",
+    "PVC",
+    "SVARR",
+    "SVTAC",
+    "TRIGU"
+  ],
+  "rhythm_iii_share": 0.31,
+  "results": [
+    {
+      "model": "A-only",
+      "Mendeley 4 groups acc": "0.945",
+      "Mendeley 4 groups macro F1": "0.925",
+      "Mendeley N/A acc": "0.986",
+      "Mendeley sens": "0.983",
+      "Mendeley spec": "0.993",
+      "PTB-XL N/A acc": "0.725",
+      "PTB-XL sens": "0.622",
+      "PTB-XL spec": "0.828",
+      "PTB-XL AUC": "0.807"
+    },
+    {
+      "model": "Combined",
+      "Mendeley 4 groups acc": "0.951",
+      "Mendeley 4 groups macro F1": "0.926",
+      "Mendeley N/A acc": "0.980",
+      "Mendeley sens": "0.980",
+      "Mendeley spec": "0.979",
+      "PTB-XL N/A acc": "0.864",
+      "PTB-XL sens": "0.774",
+      "PTB-XL spec": "0.954",
+      "PTB-XL AUC": "0.942"
+    }
+  ]
+}

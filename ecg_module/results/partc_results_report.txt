@@ -1,0 +1,72 @@
+N/A = Normal vs Abnormal. sens = abnormal ECGs caught. spec = normal ECGs called normal.
+Mendeley: 5-fold, every ECG tested once by a model that did not train on it.
+PTB-XL: 1000 test ECGs from patients never used in training (5 fold models averaged).
+
+model                       A-only  Combined
+Mendeley 4 groups acc        0.945     0.951
+Mendeley 4 groups macro F1   0.925     0.926
+Mendeley N/A acc             0.986     0.980
+Mendeley sens                0.983     0.980
+Mendeley spec                0.993     0.979
+PTB-XL N/A acc               0.725     0.864
+PTB-XL sens                  0.622     0.774
+PTB-XL spec                  0.828     0.954
+PTB-XL AUC                   0.807     0.942
+
+===== A-only =====
+Mendeley 4 groups, accuracy per fold: [0.939, 0.959, 0.929, 0.969, 0.929] (mean 0.945 +- 0.018)
+                       precision    recall  f1-score   support
+
+               Normal      0.953     1.000     0.976       142
+Myocardial Infarction      0.893     0.833     0.862        30
+   Abnormal Heartbeat      0.964     0.931     0.948       233
+        History of MI      0.899     0.930     0.914        86
+
+             accuracy                          0.945       491
+            macro avg      0.927     0.924     0.925       491
+         weighted avg      0.945     0.945     0.945       491
+
+Mendeley Normal vs Abnormal: {'accuracy': 0.9857433808553971, 'sensitivity': np.float64(0.9828080229226361), 'specificity': np.float64(0.9929577464788732), 'auc': np.float64(0.9993341135639049), 'missed_abnormal': '6/349', 'false_alarms': '1/142'}
+PTB-XL Normal vs Abnormal (5 fold models averaged): {'accuracy': 0.725, 'sensitivity': np.float64(0.622), 'specificity': np.float64(0.828), 'auc': np.float64(0.8071759999999999), 'missed_abnormal': '189/500', 'false_alarms': '86/500'}
+PTB-XL accuracy of each fold model: [0.687, 0.716, 0.712, 0.721, 0.745]
+PTB-XL share called Abnormal, by kind:
+kind
+Abnormal: heart problem + rhythm    0.807
+Abnormal: heart problem only        0.583
+Abnormal: rhythm problem only       0.571
+Normal                              0.172
+Mendeley share called Abnormal, by group:
+group
+Normal    0.007
+MI        0.967
+HB        0.987
+PMI       0.977
+
+===== Combined =====
+Mendeley 4 groups, accuracy per fold: [0.949, 0.939, 0.949, 0.969, 0.949] (mean 0.951 +- 0.011)
+                       precision    recall  f1-score   support
+
+               Normal      0.959     0.986     0.972       142
+Myocardial Infarction      0.920     0.767     0.836        30
+   Abnormal Heartbeat      0.957     0.957     0.957       233
+        History of MI      0.931     0.942     0.936        86
+
+             accuracy                          0.951       491
+            macro avg      0.942     0.913     0.926       491
+         weighted avg      0.951     0.951     0.950       491
+
+Mendeley Normal vs Abnormal: {'accuracy': 0.9796334012219959, 'sensitivity': np.float64(0.9799426934097422), 'specificity': np.float64(0.9788732394366197), 'auc': np.float64(0.997518059647282), 'missed_abnormal': '7/349', 'false_alarms': '3/142'}
+PTB-XL Normal vs Abnormal (5 fold models averaged): {'accuracy': 0.864, 'sensitivity': np.float64(0.774), 'specificity': np.float64(0.954), 'auc': np.float64(0.941868), 'missed_abnormal': '113/500', 'false_alarms': '23/500'}
+PTB-XL accuracy of each fold model: [0.866, 0.864, 0.855, 0.86, 0.863]
+PTB-XL share called Abnormal, by kind:
+kind
+Abnormal: heart problem + rhythm    0.943
+Abnormal: heart problem only        0.742
+Abnormal: rhythm problem only       0.679
+Normal                              0.046
+Mendeley share called Abnormal, by group:
+group
+Normal    0.021
+MI        0.933
+HB        0.979
+PMI       1.000
