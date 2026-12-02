@@ -1,0 +1,15 @@
+,photos,ecgs,accuracy,normal_called_abnormal,abnormal_called_abnormal,retake_share
+source_folder: augmentation_JPEG_compression_11_percent,64,64,0.891,0.714,0.965,0.078
+source_folder: augmentation_JPEG_compression_90_percent,64,64,0.891,0.857,0.982,0.062
+source_folder: augmentation_resolution_scale_down_factor_4,64,64,0.906,0.857,1.0,0.047
+source_folder: digital_data_low_freq_noise_large,64,64,0.891,1.0,1.0,0.0
+source_folder: augmentation_contrast_gamma_1.5,2,2,1.0,,1.0,0.0
+source_folder: augmentation_JPEG_compression_2_percent,2,2,1.0,,1.0,0.0
+source_folder: augmentation_padding_large,2,2,1.0,,1.0,0.0
+source_folder: augmentation_contrast_gamma_2,2,2,1.0,,1.0,0.0
+ECG format: 3x4+1R,88,22,0.92,1.0,0.964,0.068
+ECG format: 6x2,80,20,0.9,0.667,1.0,0.038
+ECG format: 3x4,44,11,1.0,,1.0,0.0
+ECG format: 12x1,24,6,0.833,1.0,1.0,0.125
+ECG format: 3x4+3R,16,4,0.75,1.0,1.0,0.0
+ECG format: 6x2+1R,12,3,0.667,1.0,1.0,0.0

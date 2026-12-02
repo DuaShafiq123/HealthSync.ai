@@ -119,13 +119,165 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - **Two tests:** (1) Part A model on PTB-XL test ECGs, (2) new Part B model on all 491 Mendeley ECGs. This shows, with data, how much the bigger dataset helps on ECGs from another country.
 - **Download:** inside Kaggle (no laptop download). If the full zip fails, only the needed ECG files are downloaded.
 
+## Part B results (2 Dec 2026, notebook `ecg_part_b.ipynb`)
+- **Training:** 6,000 drawn PTB-XL ECGs, 8 epochs (about 97 s per epoch on GPU T4). Watch set (fold 9): accuracy 0.874, AUC 0.951 at the last epoch, no sign of memorising.
+- **Normal vs Abnormal, 4 tests** (AUC: 0.5 = guessing, 1.0 = perfect):
+
+  | Model | Tested on | Accuracy | Sensitivity | Specificity | AUC |
+  |---|---|---|---|---|---|
+  | Part A (491 Mendeley) | Mendeley (5-fold, same hospital) | 0.984 | 0.983 | 0.986 | - |
+  | Part A (491 Mendeley) | PTB-XL test (1,000, other country) | **0.670** | 0.744 | 0.596 | 0.749 |
+  | Part B (6,000 PTB-XL) | PTB-XL test (1,000, same country) | 0.868 | 0.820 | 0.916 | 0.940 |
+  | Part B (6,000 PTB-XL) | Mendeley (491, other country) | **0.764** | 0.768 | 0.754 | 0.848 |
+
+- **Part B on Mendeley, share called Abnormal by group:** History of MI 0.977, MI 0.833, Abnormal Heartbeat **0.682**, Normal 0.246 (35 of 142 false alarms).
+- **What this shows:** Each model works well on the kind of data it learned from, and much worse on ECGs from another country. 491 ECGs from one hospital are not enough for a real app.
+- **Likely reasons:**
+  - PTB-XL "Abnormal" also has problems that Mendeley does not have (ST/T changes, conduction problems, thick heart muscle), and Mendeley "Abnormal Heartbeat" is mostly rhythm problems, which Part B labels did not include.
+  - Different hospitals, machines and patients.
+  - Drawn images are a bit cleaner than real scans.
+
+### D17 - Checked which lead is the long bottom lead in Mendeley (2 Dec 2026)
+- **Why:** Part B always drew lead II at the bottom. One Mendeley image looked like lead III, so we checked all of them. If one group always had lead III, the model could use that as a shortcut.
+- **How:** Read the printed label of the bottom lead in all 491 different images by code (counting the letters "II" vs "III"), and checked 12 images by eye.
+- **Finding:**
+
+  | Group | Lead II | Lead III | Unclear | Share with III |
+  |---|---|---|---|---|
+  | Normal | 92 | 45 | 5 | 33% |
+  | MI | 23 | 7 | 0 | 23% |
+  | Abnormal Heartbeat | 149 | 69 | 15 | 32% |
+  | History of MI | 60 | 25 | 1 | 29% |
+
+  "Unclear" = the wave runs over the label, so the code could not read it.
+- **Result:** About 2 of 3 ECGs show lead II and 1 of 3 lead III, with the same mix in every group. **Not a shortcut.** Part B (always lead II) matched most of Mendeley, so this was not the main reason for its 76%.
+- **Used in Part C:** the drawn ECGs show lead III in 31% of images, like Mendeley.
+- **Saved as proof:** `results/rhythm_lead_counts.csv` (one line per image).
+
+### D18 - Part C design: one model trained on Mendeley + PTB-XL together (2 Dec 2026)
+- **Why:** Part B showed that each model only works well on its own kind of data. Training on both should give a model that works on more than one hospital and country.
+- **Model:** Same EfficientNet-B0 (D5), but with **two outputs**:
+  - 4 groups (Normal, MI, HB, PMI): learned from Mendeley only, because PTB-XL has no such labels.
+  - Normal vs Abnormal: learned from Mendeley and PTB-XL.
+- **New PTB-XL labels (rhythm problems added):**
+  - Normal = diagnosis only NORM, normal sinus rhythm (SR), and no rhythm problem or extra beats.
+  - Abnormal = a heart problem (MI, STTC, CD, HYP) without NORM, **or** any rhythm problem / extra beats (AFIB, AFLT, SVTAC, PSVT, SVARR, BIGU, TRIGU, PACE, PVC, PRC(S)).
+  - Everything else is left out. 20,267 ECGs have a clear label (7,712 Normal, 12,555 Abnormal; 3,028 of the Abnormal have a rhythm problem).
+  - Why: Part B caught only 68% of Mendeley "Abnormal Heartbeat", probably because it never learned rhythm problems.
+- **Better drawing, measured from real Mendeley images:** row positions, column line positions and height (tall lines from row 1 to row 3), grid size (about 7.9 px per mm), dotted and solid grids, thin lead labels, bottom lead II or III (D17).
+- **Data:** PTB-XL train 8,000 ECGs (4,000 + 4,000, folds 1-8), test 1,000 ECGs (500 + 500, fold 10). No patient is in both.
+- **Training:** 10 epochs. Each epoch uses 1,000 Mendeley images (from the training folds only, repeated with augmentation) and 3,000 PTB-XL images, so the small Mendeley set is not drowned out.
+- **Fair comparison in the same run:** two models on exactly the same 5 Mendeley folds and the same PTB-XL test set:
+  - **A-only:** Mendeley only (Part A recipe)
+  - **Combined:** Mendeley + PTB-XL
+
+  The only difference is the PTB-XL data.
+- **Saved for Part D:** `partc_ptbxl_train_ids.csv` and `partc_ptbxl_test_ids.csv` (which PTB-XL ECGs were used), so the phone-photo test can skip ECGs the model has already seen.
+
+## Part C results (2 Dec 2026, notebook `ecg_part_c.ipynb`)
+
+| Test | A-only | **Combined** |
+|---|---|---|
+| Mendeley 4 groups, accuracy (mean +- std over folds) | 0.945 +- 0.018 | **0.951 +- 0.011** |
+| Mendeley 4 groups, macro F1 | 0.925 | **0.926** |
+| Mendeley Normal vs Abnormal, accuracy | 0.986 | 0.980 |
+| Mendeley sensitivity / specificity | 0.983 / 0.993 | 0.980 / 0.979 |
+| **PTB-XL Normal vs Abnormal, accuracy** | 0.725 | **0.864** |
+| PTB-XL sensitivity / specificity | 0.622 / 0.828 | **0.774 / 0.954** |
+| PTB-XL AUC | 0.807 | **0.942** |
+
+- **Mendeley:** both models are about equal. The differences are 3 images out of 491, which is too small to count. Adding PTB-XL did **not** hurt the Pakistani results.
+- **PTB-XL:** the Combined model is much better: accuracy 0.725 -> 0.864, false alarms 86 -> 23 of 500, missed abnormal 189 -> 113 of 500.
+- **Combined model, Mendeley 4 groups (recall):** Normal 140/142, Abnormal Heartbeat 223/233, History of MI 81/86, MI 23/30.
+- **Combined model on PTB-XL, share of abnormal caught by kind:** heart problem + rhythm 0.943, heart problem only 0.742, rhythm problem only 0.679.
+- **Grad-CAM:** in all 8 examples (4 PTB-XL, 4 Mendeley) the red areas are on the heart waves, not on text, labels or empty grid.
+- **Note:** A-only here (0.945) is a bit higher than Part A (0.933) because the recipe is slightly different (10 epochs with sampled images, two outputs, different fold order). Both are 5-fold results on the same 491 images.
+- **Limits:**
+  - Still misses 23% of abnormal PTB-XL ECGs (rhythm-only problems are the hardest).
+  - All tests so far use clean scans or drawn images, not phone photos.
+  - MI has only 30 images, so its score changes by about 3% per image.
+
+### D19 - Final model: Part C "Combined" (2 Dec 2026)
+- **Decision:** The app uses the Part C Combined model: all 5 fold models (`models/ecg_partc_combined_fold0.pt` to `fold4.pt`), with their answers averaged.
+- **Why:** It keeps the Mendeley result (0.951 for 4 groups, 0.980 for Normal vs Abnormal) and is much better on ECGs from another country (0.864 vs 0.725). Averaging 5 models is usually more stable than one.
+- **Not decided yet:** whether to make the model say "Abnormal" more easily (a lower cut-off than 50%), to miss fewer sick patients. This must be chosen on data that is not used for the final test, so the score stays honest.
+
+### D20 - Part D plan: phone-photo test with PMcardio (2 Dec 2026)
+- **What PMcardio is:** 6,000 images of only **100 PTB-XL ECGs**: photos from different phones, bent and crumpled paper, scans, and photos of screens. One 33.9 GB zip, with no diagnosis labels.
+- **Decision:** Use it only for **testing**, not training. It adds only 100 new ECGs, but it is the only real phone-photo data we have.
+- **Plan:**
+  - Read `metadata.csv` and a sample of photos from the zip without downloading all 33.9 GB.
+  - Get each photo's label from PTB-XL using its ECG number (same rules as D18).
+  - **Skip every ECG used in Part C training** (`partc_ptbxl_train_ids.csv`).
+  - Expected: about 50-60 safe ECGs, 6-10 photos each, about 400-600 photos.
+- **Report honestly:** count ECGs, not photos (60 photos of one ECG are still one patient). With about 55 ECGs the result is a yes/no check, roughly +- 10%.
+- **Update (3 Dec 2026):** PMcardio has 6,600 pictures of 100 PTB-XL ECGs in 60 folders. Only 7 folders are real camera pictures (`photos_iphone`, `photos_samsung`, `photos_doogee`, `photos_bents`, `photos_crumbles`, `photos_scans`, `photos_screens`); the other 53 are computer-made changes (blur, brightness, JPEG, rotation, noise). The ECGs are printed in 6 layouts: 6x2, 3x4+1R (like Mendeley), 3x4, 12x1, 3x4+3R, 6x2+1R.
+
+### D21 - Part E: real photos from a doctor, for testing only (2 Dec 2026)
+- **Status:** A doctor has been asked for ECG photos. She may send photos only, without a diagnosis.
+- **Rules:**
+  - Test only, never train on them (the fairest test we will have: a new hospital and real phone photos).
+  - Hide the patient name and ID before saving.
+  - Keep them out of Git (`ecg_module/test_photos/` must be added to `.gitignore`).
+- **Labels:** Needed to measure accuracy. Options:
+  - the diagnosis printed by the ECG machine (say so in the report, because it is not always right)
+  - ask the doctor only "which ones are normal?"
+  - ask another doctor
+- **Without labels:** use the photos only to check that the app works, the "Retake photo" rule, and Grad-CAM. No accuracy.
+
 ---
+
+## Part D results (3 Dec 2026, notebook `ecg_part_d.ipynb`)
+- **Bug found and fixed first:** the first two runs used the wrong column ("Image ID" = the number printed on the paper, 1-100) as the PTB-XL ECG number. The labels and the "skip trained ECGs" list were wrong, so **those results were thrown away**. The fixed notebook reads the number from "ECG ID" (e.g. `LPAE_11666_hr` = PTB-XL ECG 11666) and checks it against the PTB-XL file names (100% match).
+- **Test set:** 100 PMcardio ECGs. Skipped: 20 used in Part C training, 8 from a patient used in training, 6 with an unclear label. **66 safe ECGs (7 Normal, 59 Abnormal)**, 4 photos each = 264 photos (1.21 GB read instead of 33.9 GB).
+- **Results, Normal vs Abnormal, per ECG** (main number; 5 Part C models averaged):
+
+  | How the photo was prepared | Accuracy | Sensitivity | Specificity | AUC |
+  |---|---|---|---|---|
+  | whole photo, stretched | 0.894 | 1.000 | **0.000** | 0.729 |
+  | whole photo, white borders | 0.894 | 1.000 | **0.000** | 0.465 |
+  | Part A crop (top 20%, bottom 4%) | 0.894 | 1.000 | **0.000** | 0.729 |
+  | **grid crop (D22)** | 0.894 | 1.000 | 0.000 | **0.864** |
+  | grid crop, grey | 0.909 | 1.000 | 0.143 | 0.801 |
+
+  Per photo, normal photos called Normal: 0 of 28 for the first three, 3 of 28 (grid crop), 4 of 28 (grid crop, grey). The model asked for a retake on only about 4-5% of photos.
+- **What this shows:**
+  - **The model does not work on real phone photos yet.** It calls almost every photo "Abnormal", including all 7 normal ECGs, and it is 70-85% sure, so the retake rule (D10) almost never triggers.
+  - **The accuracy of 0.89 is misleading:** 59 of the 66 ECGs are abnormal, so a model that always says "Abnormal" also gets 0.89. This is why we always report sensitivity and specificity.
+  - **Cutting out the grid helps the model see the difference:** AUC per ECG goes from 0.73 to 0.86. Abnormal ECGs get higher scores than normal ones much more often, but all scores are pushed up (normal photos about 77-81%, abnormal about 78-84%), so the 50% cut-off is in the wrong place.
+- **Not done on purpose:** moving the cut-off (for example to 82%) on this same test. That would be fitting the test and would not hold on new photos. A cut-off must be chosen on separate data (D19).
+- **Limits:** only 7 normal ECGs, so each one changes specificity by about 14%. The pattern is clear, the exact numbers are rough. **None of the 264 photos came from the 7 real camera folders:** the code used the same random order for every ECG, so all photos came from the same 8 computer-made folders (mostly JPEG compression 11% and 90%, lower resolution, noise). These are photos of printed paper with digital changes, so the finding stands, but real camera photos are tested in Part F.
+
+### D22 - Find the ECG grid in a photo and cut it out (3 Dec 2026)
+- **Why:** The model only learned from the ECG grid area. A photo also shows the table, paper edges, a QR code and text, which the model never saw.
+- **How:** The grid is the only part of a photo with many long, thin, straight lines in both directions. The code:
+  - keeps thin dark lines (not thick dark areas like the table or the QR code)
+  - joins dotted grid lines and allows a tilt of about 5 degrees
+  - takes the area where horizontal and vertical lines cross, then tightens the box
+  - uses the whole picture if no grid is found
+
+  It works for any grid colour.
+- **Checks:**
+  - 12 Mendeley scans: grid found in all 12, and the model gives the same correct answers as with the Part A crop.
+  - 6 made-up photos (paper on a table, tilted 2-4 degrees, shadow): box on the grid in all 6.
+  - **264 real PMcardio photos: grid found in 100%**, and the boxes were checked by eye on 12 examples.
+- **Decision:** Photos are prepared with the grid crop from now on (it is in `ecg_part_d.ipynb`).
+- **Not decided yet:** colour or grey (colour had the higher AUC, 0.864 vs 0.801; grey had slightly fewer false alarms).
 
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?
 - [x] Check the near-copy report in step 4 (result: 0 near-copies).
 - [x] Add the results (accuracy, macro F1, sensitivity, specificity) here after training.
+- [x] Part B: train on drawn PTB-XL ECGs and test both ways (results above).
+- [x] Check which lead is the long bottom lead in Mendeley (D17).
+- [x] Part C: train one model on Mendeley + PTB-XL (results above).
 - [ ] Add the left-side masking test as a permanent cell in the notebook.
-- [ ] Test the demo on real phone photos of ECG papers.
-- [ ] FYP-2: find the red grid in real phone photos automatically (the fixed 20% / 4% crop only works for straight scans).
+- [x] Add `ecg_module/test_photos/` to `.gitignore` before any real photos are saved there (done: `ecg_module/.gitignore`).
+- [x] Part D: phone-photo test with PMcardio (results above: does not work on photos yet).
+- [ ] Part E: test on the doctor's photos (D21).
+- [ ] Decide the cut-off for "Abnormal" on separate data (D19).
+- [ ] Check the "Retake photo" rule (D10, 60% sure) with the Part C model.
+- [ ] Build the demo with the Part C model and test it on real phone photos of ECG papers.
+- [x] Find the ECG grid in real phone photos automatically (D22: found in 100% of PMcardio photos).
+- [ ] Make the model work on phone photos. Proposed, not decided: "Part F" = train with photos too (PMcardio photos of the 28 ECGs that cannot be used for testing, PTB-XL drawn in more grid colours and layouts, grid crop built in), then test again on the same 66 safe ECGs.

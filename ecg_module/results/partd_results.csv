@@ -1,0 +1,11 @@
+input,level,n,accuracy,sensitivity,specificity,auc,missed_abnormal,false_alarms,retake_share
+stretch,per ECG,66,0.894,1.0,0.0,0.729,0/59,7/7,
+stretch,per photo,264,0.894,1.0,0.0,0.696,0/236,28/28,0.042
+pad,per ECG,66,0.894,1.0,0.0,0.465,0/59,7/7,
+pad,per photo,264,0.89,0.996,0.0,0.484,1/236,28/28,0.004
+partA_crop,per ECG,66,0.894,1.0,0.0,0.729,0/59,7/7,
+partA_crop,per photo,264,0.886,0.992,0.0,0.714,2/236,28/28,0.038
+grid_crop,per ECG,66,0.894,1.0,0.0,0.864,0/59,7/7,
+grid_crop,per photo,264,0.898,0.992,0.107,0.817,2/236,25/28,0.049
+grid_crop_gray,per ECG,66,0.909,1.0,0.143,0.801,0/59,6/7,
+grid_crop_gray,per photo,264,0.898,0.987,0.143,0.781,3/236,24/28,0.045
