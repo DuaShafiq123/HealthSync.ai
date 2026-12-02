@@ -23,6 +23,7 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - **Decision:** Leave PTB-XL, ECG-Image-Database, PTB-XL-Image-17K and PMcardio for later.
 - **Why:** Their labels do not match our 4 groups, they are very large, and most images are computer-made. Not possible to do well before 7 Dec.
 - **Plan:** Use them in FYP-2 for more training data and outside testing.
+- **Update (2 Dec 2026):** Changed. PTB-XL signals are now used in Part B and Part C, drawn as images inside Kaggle (see D16 and D18). PMcardio is planned as a phone-photo test (D20).
 
 ### D4 - Part A first, Part B only if time is left (1 Dec 2026)
 - **Part A (must do):** 4-group model on Mendeley, 5-fold results, Grad-CAM, demo.
