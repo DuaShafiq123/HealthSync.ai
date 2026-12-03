@@ -51,7 +51,17 @@ With a real system, run only the scribe: `docker compose up -d scribe`.
 
 ## Privacy and safety
 
-- **Access codes.** `SCRIBE_ACCESS_CODE` protects the doctor's screen, `ERP_ACCESS_CODE` the dashboard, and `SCRIBE_ERP_TOKEN` the link between the two. Without them, anyone who can reach the ports can read notes, so always set them on a hospital network.
+- **Accounts and roles.** Once the first admin exists (Users page, or `SCRIBE_ADMIN_USERNAME` / `SCRIBE_ADMIN_PASSWORD`), everyone logs in and sees only what their role allows:
+
+  | Role | Sees and does | Cannot |
+  |---|---|---|
+  | Doctor | Records, edits and approves **their own** visits; a patient's earlier visits by MR number (for continuity of care, logged) | Open other doctors' visits; manage users |
+  | Staff (reception, nursing) | Visit list and follow-up dates: patient, MR, phone, doctor, status | Transcripts, notes, diagnoses, follow-up reasons; recording |
+  | Admin | Users, audit log, quality figures; reads any note (every read logged) | Record, edit or approve as a doctor |
+
+  Passwords are stored as scrypt hashes; 5 wrong passwords lock an account for 15 minutes; resetting a password, changing a role or deactivating a user ends that user's open logins.
+- **Audit log.** Every login, view, edit, approval and account change is recorded with who, role, visit, time and IP. There is no way to edit or delete entries through the scribe, and each entry carries a hash of the one before it, so a change made directly in the database is detected by **Check integrity**.
+- **Before accounts exist** the scribe works as before: open on a laptop, or one shared `SCRIBE_ACCESS_CODE`. `ERP_ACCESS_CODE` protects the demo dashboard and `SCRIBE_ERP_TOKEN` the link between the two. Always use accounts (or at least the codes) on a hospital network.
 - **Consent first.** A recording cannot start until the doctor confirms that the patient and doctor agreed.
 - **Identifiers stay local.** Only the transcript, age, sex and department (and the doctor's answers) go to the note AI. The patient's name, MR number and phone never leave the hospital computer. With `SCRIBE_NOTE_WRITER=local` nothing leaves the building at all.
 - **Audio is deleted** as soon as it is transcribed (`SCRIBE_KEEP_AUDIO=false`).

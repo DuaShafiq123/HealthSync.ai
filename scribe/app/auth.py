@@ -64,3 +64,111 @@ class AccessGate:
         if not self.allowed(request):
             return JSONResponse({"detail": "Enter the access code"}, status_code=401)
         return await call_next(request)
+
+
+# ======================= staff accounts (admin / doctor / staff) =======================
+# Once the first account exists, the scribe asks for a username and password and every request
+# carries the user's role. Before that, it works as before: open on a laptop, or the shared code.
+import os  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
+from datetime import datetime  # noqa: E402
+
+from .users import User, UserStore  # noqa: E402
+
+USER_COOKIE = "scribe_user"
+OPEN_API = OPEN_PATHS | {"/api/me"}
+
+# what each role may do (checked in main.py)
+PERMISSIONS = {
+    "doctor": {"record", "clinical_own", "history", "stats"},
+    "staff": {"visits_basic"},
+    "admin": {"clinical_all", "history", "stats", "visits_basic", "users", "audit"},
+    # no accounts yet (laptop demo, or the shared access code): everything, as before
+    "legacy": {"record", "clinical_all", "history", "stats", "visits_basic", "users", "audit", "edit_any"},
+}
+
+
+@dataclass(frozen=True)
+class Principal:
+    role: str                      # admin | doctor | staff | legacy
+    user: Optional[User] = None
+
+    @property
+    def id(self) -> Optional[str]:
+        return self.user.id if self.user else None
+
+    @property
+    def name(self) -> str:
+        return self.user.name if self.user else ""
+
+    def can(self, perm: str) -> bool:
+        return perm in PERMISSIONS.get(self.role, set())
+
+
+LEGACY = Principal(role="legacy")
+
+
+def _load_key(path: str) -> bytes:
+    """A key kept on disk, so restarting the scribe in the middle of a clinic does not log doctors out."""
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            key = f.read()
+        if len(key) == 32:
+            return key
+    key = secrets.token_bytes(32)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(key)
+    return key
+
+
+class Auth:
+    def __init__(self, users: UserStore, access_code: Optional[str], key_path: str):
+        self.users = users
+        self.gate = AccessGate(access_code)
+        self.key = _load_key(key_path)
+
+    def mode(self) -> str:
+        if self.users.count():
+            return "users"
+        return "code" if self.gate.enabled else "open"
+
+    def make_cookie(self, user: User) -> str:
+        issued = f"{time.time():.6f}"
+        body = f"{user.id}.{issued}"
+        return f"{body}.{hmac.new(self.key, body.encode(), hashlib.sha256).hexdigest()}"
+
+    def principal(self, request: Request) -> Optional[Principal]:
+        mode = self.mode()
+        if mode == "open":
+            return LEGACY
+        if mode == "code":
+            return LEGACY if self.gate.allowed(request) else None
+        value = request.cookies.get(USER_COOKIE) or ""
+        parts = value.split(".")
+        if len(parts) != 4:                    # id . seconds . micro . sig
+            return None
+        uid, sec, micro, sig = parts
+        body = f"{uid}.{sec}.{micro}"
+        good = hmac.new(self.key, body.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(sig, good):
+            return None
+        try:
+            issued = float(f"{sec}.{micro}")
+        except ValueError:
+            return None
+        if issued + MAX_AGE < time.time():
+            return None
+        user = self.users.get(uid)
+        if user is None or not user.active:
+            return None
+        if issued < datetime.fromisoformat(user.pw_changed_at).timestamp():
+            return None                        # password, role or access changed since this login
+        return Principal(role=user.role, user=user)
+
+    async def middleware(self, request: Request, call_next):
+        p = self.principal(request)
+        if p is None and request.url.path not in OPEN_API:
+            return JSONResponse({"detail": "Please log in"}, status_code=401)
+        request.state.principal = p
+        return await call_next(request)

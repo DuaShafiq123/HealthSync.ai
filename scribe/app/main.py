@@ -18,21 +18,24 @@ import asyncio
 import logging
 import os
 import threading
+from datetime import datetime, timedelta
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
 
-from .auth import COOKIE, MAX_AGE, AccessGate
+from .auth import COOKIE, MAX_AGE, PERMISSIONS, USER_COOKIE, Auth, Principal
 from .config import Settings, get_settings
 from .erp import ErpClient, ErpError
 from .edits import compare
 from .fhir import build_bundle
 from .stats import summarise
-from .models import Answers, ConsultNote, SessionCreate, SessionView
+from .models import (Answers, ConsultNote, LoginBody, SessionCreate, SessionView, StaffVisit, UserCreate,
+                     UserUpdate)
 from .note import NoteError, NoteWriter, answered, make_note_writer
 from .store import Store, now_iso
+from .users import UserError, UserStore
 from .transcribe import Transcriber, make_transcriber
 
 log = logging.getLogger("scribe")
@@ -44,20 +47,61 @@ EDITABLE = {"review", "send_failed"}
 MAX_DICTATION_MB = 10          # one spoken answer, not a consultation
 
 
-class Login(BaseModel):
-    code: str
-
-
 def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transcriber] = None,
                note_writer: Optional[NoteWriter] = None, erp: Optional[ErpClient] = None) -> FastAPI:
     settings = settings or get_settings()
     store = Store(settings.data_dir)
     erp = erp or ErpClient(settings)
     app = FastAPI(title="HealthSync Consultation Scribe")
-    gate = AccessGate(settings.access_code)
-    app.middleware("http")(gate.middleware)
-    if not gate.enabled:
-        log.warning("SCRIBE_ACCESS_CODE is not set: anyone who can reach this port can read notes")
+    users = UserStore(store._db, store._lock)
+    auth = Auth(users, settings.access_code, os.path.join(settings.data_dir, "secret.key"))
+    app.middleware("http")(auth.middleware)
+    if not users.count() and settings.admin_username and settings.admin_password:
+        admin = users.create(settings.admin_username, settings.admin_name, "admin", settings.admin_password)
+        users.audit("user_create", None, username="system", role="system", detail=f"first admin {admin.username}")
+        log.info("created the first admin account %r from SCRIBE_ADMIN_USERNAME", admin.username)
+    if auth.mode() == "open":
+        log.warning("No accounts and no SCRIBE_ACCESS_CODE: anyone who can reach this port can read notes")
+
+    # ---------------- who is asking, and may they? ----------------
+    def who(request: Request) -> Principal:
+        return request.state.principal
+
+    def audit(request: Request, action: str, sid: Optional[str] = None, detail: str = "") -> None:
+        p = who(request)
+        users.audit(action, p.user if p else None, session_id=sid, detail=detail,
+                    username=None if (p and p.user) else ("shared code" if auth.mode() == "code" else "open"),
+                    role=None if (p and p.user) else "legacy",
+                    ip=request.client.host if request.client else "")
+
+    def need(request: Request, perm: str) -> Principal:
+        p = who(request)
+        if p is None or not p.can(perm):
+            raise HTTPException(403, "Your role does not allow this")
+        return p
+
+    def may_read(p: Principal, s: SessionView) -> bool:
+        return p.can("clinical_all") or (p.can("clinical_own") and s.doctor_id == p.id)
+
+    def may_edit(p: Principal, s: SessionView) -> bool:
+        """Only the visit's own doctor changes or approves it (before accounts: anyone, as before)."""
+        return p.can("edit_any") or (p.role == "doctor" and s.doctor_id == p.id)
+
+    def readable(request: Request, sid: str, action: str) -> SessionView:
+        s = must_get(sid)
+        if not may_read(who(request), s):
+            audit(request, "denied", sid, action)
+            raise HTTPException(403, "This visit belongs to another doctor")
+        audit(request, action, sid)
+        return s
+
+    def editable(request: Request, sid: str, action: str) -> SessionView:
+        s = must_get(sid)
+        if not may_edit(who(request), s):
+            audit(request, "denied", sid, action)
+            raise HTTPException(403, "Only the visit's doctor can do this")
+        audit(request, action, sid)
+        return s
 
     # The speech model is big: load it once, on first use, not at start-up.
     lazy: dict = {"transcriber": transcriber, "note_writer": note_writer}
@@ -137,48 +181,109 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         return FileResponse(os.path.join(STATIC, "index.html"))
 
     @app.post("/api/login")
-    async def login(body: Login, request: Request):
-        if not gate.enabled:
+    async def login(body: LoginBody, request: Request):
+        ip = request.client.host if request.client else ""
+        mode = auth.mode()
+        if mode == "open":
             return {"ok": True}
-        if not gate.code_ok(body.code):
-            await asyncio.sleep(1.0)            # slows down guessing without blocking a worker thread
-            raise HTTPException(401, "Wrong access code")
-        r = JSONResponse({"ok": True})
-        r.set_cookie(COOKIE, gate.make_cookie(), max_age=MAX_AGE, httponly=True, samesite="strict",
+        if mode == "code":
+            if not auth.gate.code_ok(body.code or body.password):
+                users.audit("login_failed", None, username="shared code", role="legacy", ip=ip)
+                await asyncio.sleep(1.0)            # slows down guessing without blocking a worker thread
+                raise HTTPException(401, "Wrong access code")
+            users.audit("login", None, username="shared code", role="legacy", ip=ip)
+            r = JSONResponse({"ok": True})
+            r.set_cookie(COOKIE, auth.gate.make_cookie(), max_age=MAX_AGE, httponly=True, samesite="strict",
+                         secure=request.url.scheme == "https")
+            return r
+        user, reason = users.authenticate(body.username, body.password)
+        if user is None:
+            users.audit("login_failed", None, username=body.username.strip().lower()[:40], ip=ip, detail=reason)
+            await asyncio.sleep(1.0)
+            raise HTTPException(401, "Wrong username or password, or the account is locked")
+        users.audit("login", user, ip=ip)
+        r = JSONResponse({"ok": True, "user": user.public()})
+        r.set_cookie(USER_COOKIE, auth.make_cookie(user), max_age=MAX_AGE, httponly=True, samesite="strict",
                      secure=request.url.scheme == "https")
         return r
 
     @app.post("/api/logout")
-    def logout():
+    def logout(request: Request):
+        if who(request) is not None and auth.mode() != "open":
+            audit(request, "logout")
         r = JSONResponse({"ok": True})
         r.delete_cookie(COOKIE)
+        r.delete_cookie(USER_COOKIE)
         return r
+
+    @app.get("/api/me")
+    def me(request: Request) -> dict:
+        p = who(request)
+        return {"mode": auth.mode(), "logged_in": p is not None,
+                "user": p.user.public() if p and p.user else None, "role": p.role if p else None,
+                "can": sorted(PERMISSIONS[p.role]) if p else []}
 
     @app.get("/healthz")
     def healthz():
-        return {"ok": True, "access_code": gate.enabled, "transcriber": settings.transcriber, "note_writer": settings.note_writer,
+        return {"ok": True, "access_code": auth.mode() != "open", "auth_mode": auth.mode(),
+                "transcriber": settings.transcriber, "note_writer": settings.note_writer,
                 "erp_mode": settings.erp_mode, "speech_model_ready": lazy["transcriber"] is not None}
 
     @app.post("/api/sessions", status_code=201)
-    def create_session(body: SessionCreate) -> SessionView:
+    def create_session(body: SessionCreate, request: Request) -> SessionView:
+        p = need(request, "record")
         if not body.consent:
             raise HTTPException(400, "Recording needs the consent of the patient and the doctor")
-        sid = store.create(body.patient, body.doctor.strip(), body.department)
+        # a logged-in doctor always records as themselves
+        doctor = p.name if p.role == "doctor" else body.doctor.strip()
+        sid = store.create(body.patient, doctor, body.department, doctor_id=p.id)
+        audit(request, "create_visit", sid, "consent confirmed")
         return store.get(sid)
 
     @app.get("/api/sessions")
-    def list_sessions(limit: int = 50, mrn: Optional[str] = None) -> list[SessionView]:
-        """Recent consultations; with ?mrn= only that patient's earlier visits."""
-        return store.list(min(max(limit, 1), 500), mrn=mrn.strip() if mrn else None)
+    def list_sessions(request: Request, limit: int = 50, mrn: Optional[str] = None) -> list[SessionView]:
+        """Recent consultations (a doctor sees their own); with ?mrn= that patient's earlier visits
+        with any doctor, which a doctor needs for continuity of care (logged)."""
+        p = who(request)
+        limit = min(max(limit, 1), 500)
+        if mrn and mrn.strip():
+            need(request, "history")
+            audit(request, "view_history", detail=f"mrn {mrn.strip()}")
+            return store.list(limit, mrn=mrn.strip())
+        if p.can("clinical_all"):
+            audit(request, "list_visits")
+            return store.list(limit)
+        if p.can("clinical_own"):
+            return store.list(limit, doctor_id=p.id)
+        raise HTTPException(403, "Your role does not allow this")
+
+    @app.get("/api/visits")
+    def staff_visits(request: Request, limit: int = 100) -> list[StaffVisit]:
+        """Reception / nursing view: no transcript, note, diagnosis or follow-up reason."""
+        need(request, "visits_basic")
+        audit(request, "list_visits_basic")
+        out = []
+        for s in store.list(min(max(limit, 1), 500)):
+            due = None
+            fu = s.note.follow_up if s.note else None
+            if s.status == "sent" and fu and fu.needed and fu.in_days is not None and s.approved_at:
+                tz = ZoneInfo(settings.timezone)
+                due = (datetime.fromisoformat(s.approved_at).astimezone(tz).date()
+                       + timedelta(days=fu.in_days)).isoformat()
+            out.append(StaffVisit(id=s.id, status=s.status, created_at=s.created_at, patient_name=s.patient.name,
+                                  mrn=s.patient.mrn, phone=s.patient.phone, doctor=s.doctor,
+                                  department=s.department, follow_up_due=due))
+        return out
 
     @app.get("/api/stats")
-    def stats() -> dict:
+    def stats(request: Request) -> dict:
         """How the scribe is doing: turnaround times and how much doctors change the AI draft."""
+        need(request, "stats")
         return summarise(store.rows())
 
     @app.get("/api/sessions/{sid}")
-    def get_session(sid: str) -> SessionView:
-        return must_get(sid)
+    def get_session(sid: str, request: Request) -> SessionView:
+        return readable(request, sid, "view_visit")
 
     def can_take_audio(row) -> bool:
         """A new recording is accepted before the first one, or after a recording with no speech."""
@@ -189,7 +294,7 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
     @app.post("/api/sessions/{sid}/audio", status_code=202)
     def upload_audio(sid: str, request: Request, background: BackgroundTasks,
                      audio: UploadFile = File(...)) -> SessionView:
-        must_get(sid)
+        editable(request, sid, "upload_recording")
         limit = settings.max_audio_mb * 1024 * 1024
         if int(request.headers.get("content-length") or 0) > limit + 64 * 1024:
             raise HTTPException(413, f"Recording is larger than {settings.max_audio_mb} MB")
@@ -225,8 +330,8 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         return store.get(sid)
 
     @app.post("/api/sessions/{sid}/retry", status_code=202)
-    def retry(sid: str, background: BackgroundTasks) -> SessionView:
-        must_get(sid)
+    def retry(sid: str, request: Request, background: BackgroundTasks) -> SessionView:
+        editable(request, sid, "retry")
         row = store.raw(sid)
         if row["status"] != "failed":
             raise HTTPException(409, "Only a failed consultation can be retried")
@@ -242,16 +347,16 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         return store.get(sid)
 
     @app.put("/api/sessions/{sid}/note")
-    def edit_note(sid: str, note: ConsultNote) -> SessionView:
-        s = must_get(sid)
+    def edit_note(sid: str, note: ConsultNote, request: Request) -> SessionView:
+        editable(request, sid, "edit_note")
         if not store.transition(sid, tuple(EDITABLE), note=note):
             raise HTTPException(409, f"The note cannot be edited now (status: {store.get(sid).status})")
         return store.get(sid)
 
     @app.put("/api/sessions/{sid}/answers")
-    def save_answers(sid: str, body: Answers) -> SessionView:
+    def save_answers(sid: str, body: Answers, request: Request) -> SessionView:
         """Store the doctor's answers on the note. Unknown question ids are refused."""
-        s = must_get(sid)
+        s = editable(request, sid, "answer_questions")
         if s.status not in EDITABLE or s.note is None:
             raise HTTPException(409, f"Answers can be given only while the note is in review (status: {s.status})")
         ids = {q.id for q in s.note.questions}
@@ -266,10 +371,10 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         return store.get(sid)
 
     @app.post("/api/sessions/{sid}/revise")
-    def revise(sid: str) -> SessionView:
+    def revise(sid: str, request: Request) -> SessionView:
         """The AI updates the note with the doctor's answers. Runs while the doctor waits (it is
         short), and only replaces the note if the visit is still in review afterwards."""
-        s = must_get(sid)
+        s = editable(request, sid, "revise_note")
         if s.status not in EDITABLE or s.note is None:
             raise HTTPException(409, f"Only a note in review can be updated (status: {s.status})")
         if not answered(s.note):
@@ -289,7 +394,7 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
     @app.post("/api/sessions/{sid}/dictate")
     def dictate(sid: str, request: Request, audio: UploadFile = File(...)) -> dict:
         """A short spoken answer -> text. The clip is deleted straight after."""
-        s = must_get(sid)
+        s = editable(request, sid, "dictate_answer")
         if s.status not in EDITABLE:
             raise HTTPException(409, f"Dictation is for notes in review (status: {s.status})")
         limit = MAX_DICTATION_MB * 1024 * 1024
@@ -320,15 +425,15 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
                             mrn_system=settings.hospital_system, session_id=s.id, tz=settings.timezone)
 
     @app.get("/api/sessions/{sid}/fhir")
-    def preview_fhir(sid: str) -> dict:
-        s = must_get(sid)
+    def preview_fhir(sid: str, request: Request) -> dict:
+        s = readable(request, sid, "view_fhir")
         if s.note is None:
             raise HTTPException(409, "There is no note yet")
         return bundle_for(s, s.approved_at or now_iso())
 
     @app.post("/api/sessions/{sid}/approve")
-    def approve(sid: str) -> SessionView:
-        s = must_get(sid)
+    def approve(sid: str, request: Request) -> SessionView:
+        s = editable(request, sid, "approve")
         if s.status not in EDITABLE or s.note is None:
             raise HTTPException(409, f"Only a reviewed note can be approved (status: {s.status})")
         approved_at = s.approved_at or now_iso()
@@ -353,6 +458,53 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
             log.exception("sending %s failed", sid)
             store.transition(sid, ("sending",), status="send_failed", error=f"{type(e).__name__}: {e}")
         return store.get(sid)
+
+    # ---------------- accounts and audit (admin) ----------------
+    def account_admin(request: Request) -> Principal:
+        """Admins manage accounts. Before any account exists, whoever can open the scribe may create
+        the first one (an admin); from then on logins are required."""
+        return need(request, "users")
+
+    @app.get("/api/users")
+    def list_users(request: Request) -> list[dict]:
+        account_admin(request)
+        return [u.public() for u in users.list()]
+
+    @app.post("/api/users", status_code=201)
+    def create_user(body: UserCreate, request: Request) -> dict:
+        account_admin(request)
+        if not users.count() and body.role != "admin":
+            raise HTTPException(400, "The first account must be an admin")
+        try:
+            u = users.create(body.username, body.name, body.role, body.password)
+        except UserError as e:
+            raise HTTPException(400, str(e)) from e
+        audit(request, "user_create", detail=f"{u.username} as {u.role}")
+        return u.public()
+
+    @app.patch("/api/users/{uid}")
+    def update_user(uid: str, body: UserUpdate, request: Request) -> dict:
+        account_admin(request)
+        try:
+            u = users.update(uid, name=body.name, role=body.role, active=body.active, password=body.password)
+        except UserError as e:
+            raise HTTPException(400, str(e)) from e
+        changes = [k for k, v in body.model_dump().items() if v is not None]
+        detail = f"{u.username}: " + ", ".join("password reset" if k == "password" else f"{k}={getattr(body, k)}"
+                                              for k in changes)
+        audit(request, "user_update", detail=detail)
+        return u.public()
+
+    @app.get("/api/audit")
+    def audit_log(request: Request, limit: int = 200, session: Optional[str] = None,
+                  user: Optional[str] = None) -> list[dict]:
+        need(request, "audit")
+        return users.audit_rows(min(max(limit, 1), 2000), session_id=session, user_id=user)
+
+    @app.get("/api/audit/verify")
+    def audit_verify(request: Request) -> dict:
+        need(request, "audit")
+        return users.verify()
 
     return app
 

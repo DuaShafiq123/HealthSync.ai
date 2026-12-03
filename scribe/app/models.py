@@ -199,3 +199,39 @@ class SessionView(BaseModel):
     ready_at: Optional[str] = None       # when the draft was ready for review
     sent_at: Optional[str] = None
     edit_stats: Optional[dict] = None    # what the doctor changed in the AI draft (see edits.py)
+    doctor_id: Optional[str] = None      # the doctor's account, when accounts are in use
+
+
+class StaffVisit(BaseModel):
+    """What reception / nursing staff see: who, when, with whom, and when to come back.
+    No transcript, no note, no diagnosis, no follow-up reason."""
+    id: str
+    status: SessionStatus
+    created_at: str
+    patient_name: str
+    mrn: str
+    phone: Optional[str]
+    doctor: str
+    department: Optional[str]
+    follow_up_due: Optional[str] = None  # date, only once the doctor approved a note with a follow-up
+
+
+# ---------------- accounts ----------------
+class LoginBody(BaseModel):
+    username: str = ""
+    password: str = ""
+    code: str = ""                       # the old shared access code (before accounts exist)
+
+
+class UserCreate(BaseModel):
+    username: str
+    name: str
+    role: Literal["admin", "doctor", "staff"]
+    password: str
+
+
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    role: Optional[Literal["admin", "doctor", "staff"]] = None
+    active: Optional[bool] = None
+    password: Optional[str] = None

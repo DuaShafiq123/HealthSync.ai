@@ -20,9 +20,10 @@ COLUMNS = ["id", "status", "patient", "doctor", "department", "created_at", "con
            "audio_path", "transcript", "transcript_confidence", "note", "approved_at",
            "erp_reference", "error",
            # added later; created by _migrate on older databases
-           "draft_note", "edit_stats", "audio_at", "ready_at", "sent_at"]
+           "draft_note", "edit_stats", "audio_at", "ready_at", "sent_at", "doctor_id"]
 LATER_COLUMNS = {"draft_note": "TEXT", "edit_stats": "TEXT", "audio_at": "TEXT",
-                 "ready_at": "TEXT", "sent_at": "TEXT"}
+                 "ready_at": "TEXT", "sent_at": "TEXT",
+                 "doctor_id": "TEXT"}            # the doctor's account (None before accounts existed)
 
 
 def now_iso() -> str:
@@ -51,13 +52,14 @@ class Store:
         self._db.commit()
 
     # ---------------- write ----------------
-    def create(self, patient: Patient, doctor: str, department: Optional[str]) -> str:
+    def create(self, patient: Patient, doctor: str, department: Optional[str],
+               doctor_id: Optional[str] = None) -> str:
         sid = uuid.uuid4().hex[:12]
         with self._lock:
             self._db.execute(
-                "INSERT INTO sessions (id, status, patient, doctor, department, created_at, consent_at)"
-                " VALUES (?, 'waiting_for_audio', ?, ?, ?, ?, ?)",
-                (sid, patient.model_dump_json(), doctor, department, now_iso(), now_iso()))
+                "INSERT INTO sessions (id, status, patient, doctor, department, created_at, consent_at, doctor_id)"
+                " VALUES (?, 'waiting_for_audio', ?, ?, ?, ?, ?, ?)",
+                (sid, patient.model_dump_json(), doctor, department, now_iso(), now_iso(), doctor_id))
             self._db.commit()
         return sid
 
@@ -119,11 +121,15 @@ class Store:
         r = self.raw(sid)
         return None if r is None else _view(r)
 
-    def list(self, limit: int = 50, mrn: Optional[str] = None) -> list[SessionView]:
-        sql, args = "SELECT * FROM sessions", []
+    def list(self, limit: int = 50, mrn: Optional[str] = None,
+             doctor_id: Optional[str] = None) -> list[SessionView]:
+        sql, args, where = "SELECT * FROM sessions", [], []
         if mrn:
-            sql += " WHERE json_extract(patient, '$.mrn') = ?"
-            args.append(mrn)
+            where.append("json_extract(patient, '$.mrn') = ?"); args.append(mrn)
+        if doctor_id:
+            where.append("doctor_id = ?"); args.append(doctor_id)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
         with self._lock:
             rows = self._db.execute(sql + " ORDER BY created_at DESC, rowid DESC LIMIT ?",
                                     (*args, limit)).fetchall()
@@ -141,5 +147,5 @@ def _view(r: sqlite3.Row) -> SessionView:
         transcript=r["transcript"], transcript_confidence=r["transcript_confidence"],
         note=ConsultNote.model_validate(json.loads(r["note"])) if r["note"] else None,
         approved_at=r["approved_at"], erp_reference=r["erp_reference"], error=r["error"],
-        ready_at=r["ready_at"], sent_at=r["sent_at"],
+        ready_at=r["ready_at"], sent_at=r["sent_at"], doctor_id=r["doctor_id"],
         edit_stats=json.loads(r["edit_stats"]) if r["edit_stats"] else None)

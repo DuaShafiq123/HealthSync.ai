@@ -38,6 +38,10 @@ class Settings:
     max_audio_mb: int = field(default_factory=lambda: int(os.environ.get("SCRIBE_MAX_AUDIO_MB", "100")))
     hospital_system: str = field(default_factory=lambda: os.environ.get("SCRIBE_MRN_SYSTEM", "urn:healthsync:mrn"))
     access_code: str = field(default_factory=lambda: os.environ.get("SCRIBE_ACCESS_CODE", ""))
+    # First admin account, created at start-up only when no account exists yet
+    admin_username: str = field(default_factory=lambda: os.environ.get("SCRIBE_ADMIN_USERNAME", ""))
+    admin_name: str = field(default_factory=lambda: os.environ.get("SCRIBE_ADMIN_NAME", "Administrator"))
+    admin_password: str = field(default_factory=lambda: os.environ.get("SCRIBE_ADMIN_PASSWORD", ""))
     timezone: str = field(default_factory=lambda: os.environ.get("SCRIBE_TIMEZONE", "Asia/Karachi"))
 
 

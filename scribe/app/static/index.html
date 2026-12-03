@@ -77,13 +77,30 @@
   .qrow input, .qrow select { flex: 1; }
   button.small { padding: 6px 12px; font-size: 13px; }
   button.listening { background: var(--rec); border-color: var(--rec); color: #fff; }
+  header .who { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
+  header .who b { color: var(--ink); font-weight: 500; }
+  .nav { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .nav button { text-align: left; }
+  .nav button.on { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.grid th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.grid td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--bg); font-size: 12px; }
+  .pill.off { color: var(--rec); }
+  .scroll { overflow-x: auto; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<header><h1>HealthSync Scribe</h1><span>Records the consultation, drafts the note, sends it to the hospital system after you approve it</span></header>
+<header><h1>HealthSync Scribe</h1><span>Records the consultation, drafts the note, sends it to the hospital system after you approve it</span>
+  <div class="who hidden" id="who"><span id="whoName"></span><button class="small" id="logoutBtn">Log out</button></div></header>
 <main>
-  <aside class="card">
+  <aside class="card" id="aside">
+    <div class="nav hidden" id="adminNav">
+      <button data-view="visits">Consultations</button>
+      <button data-view="usersCard">Users</button>
+      <button data-view="auditCard">Audit log</button>
+    </div>
     <h2>Recent consultations</h2>
     <button id="newBtn" style="width:100%;margin-bottom:10px">+ New consultation</button>
     <ul class="list" id="recent"></ul>
@@ -93,7 +110,15 @@
   <section>
     <!-- 0. access code -->
     <div class="card hidden" id="loginCard">
-      <h2>Enter the access code</h2>
+      <form id="userLoginForm" class="hidden">
+        <h2>Log in</h2>
+        <div class="row2" style="max-width:520px">
+          <div><label for="loginUser">Username</label><input id="loginUser" autocomplete="username"></div>
+          <div><label for="loginPass">Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
+        </div>
+        <div class="actions"><button class="primary" type="submit">Log in</button><span class="err" id="userLoginErr"></span></div>
+      </form>
+      <h2 id="codeTitle">Enter the access code</h2>
       <form id="loginForm" class="actions" style="margin-top:0">
         <input id="loginCode" type="password" autocomplete="current-password" style="max-width:260px" aria-label="Access code">
         <button class="primary" type="submit">Open scribe</button>
@@ -189,6 +214,38 @@
       </div>
       <div id="sentBox" class="hidden"><p class="ok" id="sentMsg"></p><button id="printBtn">Print patient summary</button></div>
     </div>
+    <!-- staff: visits without clinical content -->
+    <div class="card hidden" id="staffCard">
+      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Visits and follow-ups</h2>
+        <button class="small" id="staffRefresh">Refresh</button></div>
+      <div class="hint">Clinical notes are visible only to the doctor who saw the patient.</div>
+      <div class="scroll"><table class="grid"><thead><tr><th>When</th><th>Patient</th><th>MR</th><th>Phone</th><th>Doctor</th><th>Status</th><th>Follow-up due</th></tr></thead>
+        <tbody id="staffRows"></tbody></table></div>
+    </div>
+
+    <!-- admin: accounts -->
+    <div class="card hidden" id="usersCard">
+      <h2>Users</h2>
+      <div class="scroll"><table class="grid"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead>
+        <tbody id="userRows"></tbody></table></div>
+      <h3>Add a user</h3>
+      <div class="row">
+        <div><label for="nuName">Full name</label><input id="nuName" placeholder="e.g. Dr. Sana Malik"></div>
+        <div><label for="nuUser">Username</label><input id="nuUser" autocomplete="off"></div>
+        <div><label for="nuRole">Role</label><select id="nuRole"><option value="doctor">Doctor</option><option value="staff">Staff (reception, nursing)</option><option value="admin">Admin</option></select></div>
+      </div>
+      <div class="row2"><div><label for="nuPass">Starting password</label><input id="nuPass" type="password" autocomplete="new-password"><div class="hint">At least 10 characters, not containing the username.</div></div></div>
+      <div class="actions"><button class="primary" id="nuBtn">Add user</button><span id="nuMsg"></span></div>
+    </div>
+
+    <!-- admin: audit log -->
+    <div class="card hidden" id="auditCard">
+      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Audit log</h2>
+        <span><button class="small" id="auditVerify">Check integrity</button> <span id="auditMsg"></span></span></div>
+      <div class="row2" style="margin-bottom:8px"><div><label for="auditSession">Visit id (optional)</label><input id="auditSession"></div></div>
+      <div class="scroll"><table class="grid"><thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Visit</th><th>Detail</th><th>From</th></tr></thead>
+        <tbody id="auditRows"></tbody></table></div>
+    </div>
   </section>
 </main>
 
@@ -207,14 +264,26 @@ async function api(path, opts = {}) {
   return body;
 }
 
-function show(card) { for (const c of ["loginCard", "startCard", "recCard", "noteCard"]) $(c).classList.toggle("hidden", c !== card); }
-function showLogin() { clearInterval(poll); show("loginCard"); $("loginCode").focus(); }
+const CARDS = ["loginCard", "startCard", "recCard", "noteCard", "staffCard", "usersCard", "auditCard"];
+function show(card) {
+  for (const c of CARDS) $(c).classList.toggle("hidden", c !== card);
+  document.querySelectorAll("#adminNav button").forEach(b => b.classList.toggle("on",
+    b.dataset.view === card || (b.dataset.view === "visits" && ["startCard", "noteCard", "recCard"].includes(card))));
+}
+function showLogin() {
+  clearInterval(poll); show("loginCard");
+  const users = me?.mode === "users";
+  $("userLoginForm").classList.toggle("hidden", !users);
+  $("loginForm").classList.toggle("hidden", users); $("codeTitle").classList.toggle("hidden", users);
+  $("aside").classList.add("hidden"); $("who").classList.add("hidden");
+  (users ? $("loginUser") : $("loginCode")).focus();
+}
 $("loginForm").onsubmit = async ev => {
   ev.preventDefault(); $("loginErr").textContent = "";
   try {
     await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
                               body: JSON.stringify({ code: $("loginCode").value }) });
-    $("loginCode").value = ""; show("startCard"); loadRecent(); loadQuality();
+    $("loginCode").value = ""; await boot();
   } catch (e) { $("loginErr").textContent = e.message; }
 };
 
@@ -502,6 +571,7 @@ function render(s) {
   $("sentBox").classList.toggle("hidden", s.status !== "sent");
   if (s.status === "sent") $("sentMsg").textContent = `Sent to the hospital system (${s.erp_reference}).`;
   if (editable && s.note && !$("editor").dataset.filled) { fill(s.note); $("editor").dataset.filled = "1"; }
+  lockForReadOnly();
 }
 
 function watch() {
@@ -568,7 +638,118 @@ async function loadQuality() {
     ? `${s.approved_with_edit_tracking} note${s.approved_with_edit_tracking === 1 ? "" : "s"} approved · ${s.approved_unchanged_pct}% without changes` : "";
 }
 
-loadRecent(); loadQuality();
+// ---------------- who is logged in, and what they see ----------------
+let me = null;
+const can = p => (me?.can || []).includes(p);
+async function boot() {
+  me = await fetch("/api/me").then(r => r.json()).catch(() => null);
+  if (!me || !me.logged_in) { showLogin(); return; }
+  document.body.dataset.role = me.role;
+  $("who").classList.toggle("hidden", me.mode === "open");
+  $("whoName").replaceChildren();
+  if (me.user) { const b = el("b", me.user.name); $("whoName").append(b, ` · ${me.user.role}`); }
+  else $("whoName").textContent = me.mode === "code" ? "Shared access code" : "";
+  const staffOnly = me.role === "staff";
+  $("aside").classList.toggle("hidden", staffOnly);
+  $("adminNav").classList.toggle("hidden", !can("users"));
+  $("newBtn").classList.toggle("hidden", !can("record"));
+  $("quality").classList.toggle("hidden", !can("stats"));
+  if (me.role === "doctor") { $("doctor").value = me.user.name; $("doctor").readOnly = true; }
+  else $("doctor").readOnly = false;
+  if (staffOnly) { show("staffCard"); loadStaff(); return; }
+  if (can("record")) show("startCard");
+  else { show("staffCard"); loadStaff(); }
+  loadRecent(); if (can("stats")) loadQuality();
+}
+$("userLoginForm").onsubmit = async ev => {
+  ev.preventDefault(); $("userLoginErr").textContent = "";
+  try {
+    await api("/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: $("loginUser").value, password: $("loginPass").value }) });
+    $("loginPass").value = ""; await boot();
+  } catch (e) { $("userLoginErr").textContent = e.message; }
+};
+$("logoutBtn").onclick = async () => { await fetch("/api/logout", { method: "POST" }); current = null; viewing = null; await boot(); };
+document.querySelectorAll("#adminNav button").forEach(b => b.onclick = () => {
+  const v = b.dataset.view;
+  if (v === "visits") {
+    loadRecent();
+    if (can("record")) show(current ? "noteCard" : "startCard");
+    else { show("staffCard"); loadStaff(); }        // admin: every visit; click one to read its note
+  }
+  else { show(v); v === "usersCard" ? loadUsers() : loadAudit(); }
+});
+
+// admins read notes but do not edit or approve them (only the visit's doctor does)
+function lockForReadOnly() {
+  const ro = me && me.role === "admin";
+  document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach(x => { x.disabled = ro; });
+  for (const id of ["saveBtn", "approveBtn", "reviseBtn"]) $(id).classList.toggle("hidden", ro);
+  document.querySelectorAll("#qaList button").forEach(b => b.classList.toggle("hidden", ro));
+  $("retryRow").classList.toggle("hidden", ro || current?.status !== "failed");
+}
+
+function cell(tr, text) { const td = el("td", text ?? ""); tr.append(td); return td; }
+const when = iso => new Date(iso).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+
+async function loadStaff() {
+  const rows = await api("/api/visits?limit=200").catch(() => []);
+  const label = { waiting_for_audio: "with doctor", transcribing: "with doctor", drafting: "with doctor", review: "doctor reviewing",
+                  sending: "sending", sent: "done", send_failed: "doctor to resend", failed: "doctor to redo" };
+  $("staffRows").replaceChildren(...rows.map(v => { const tr = el("tr");
+    cell(tr, when(v.created_at)); cell(tr, v.patient_name); cell(tr, v.mrn); cell(tr, v.phone || "");
+    cell(tr, v.doctor); cell(tr, label[v.status] || v.status); cell(tr, v.follow_up_due || "");
+    if (can("clinical_all")) { tr.style.cursor = "pointer"; tr.onclick = () => openSession(v.id); }
+    return tr; }));
+}
+$("staffRefresh").onclick = loadStaff;
+
+async function loadUsers() {
+  const list = await api("/api/users").catch(e => { $("nuMsg").className = "err"; $("nuMsg").textContent = e.message; return []; });
+  $("userRows").replaceChildren(...list.map(u => { const tr = el("tr");
+    cell(tr, u.name); cell(tr, u.username); cell(tr, u.role);
+    const st = cell(tr, ""); st.append(el("span", u.active ? (u.locked_until ? "locked" : "active") : "deactivated", "pill" + (u.active ? "" : " off")));
+    const act = cell(tr, "");
+    const toggle = el("button", u.active ? "Deactivate" : "Activate", "small");
+    toggle.onclick = () => updateUser(u.id, { active: !u.active });
+    const pw = document.createElement("input"); pw.type = "password"; pw.placeholder = "New password"; pw.style.maxWidth = "150px"; pw.autocomplete = "new-password";
+    const reset = el("button", "Reset password", "small");
+    reset.onclick = () => pw.value ? updateUser(u.id, { password: pw.value }) : pw.focus();
+    act.append(toggle, " ", pw, " ", reset); return tr; }));
+}
+async function updateUser(id, body) {
+  try { await api(`/api/users/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        $("nuMsg").className = "ok"; $("nuMsg").textContent = "Saved"; }
+  catch (e) { $("nuMsg").className = "err"; $("nuMsg").textContent = e.message; }
+  loadUsers();
+}
+$("nuBtn").onclick = async () => {
+  const first = me?.mode !== "users";
+  try {
+    await api("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      username: $("nuUser").value, name: $("nuName").value, role: $("nuRole").value, password: $("nuPass").value }) });
+    for (const id of ["nuUser", "nuName", "nuPass"]) $(id).value = "";
+    $("nuMsg").className = "ok"; $("nuMsg").textContent = first ? "Admin created. Log in with it." : "User added";
+    if (first) { await boot(); return; }
+  } catch (e) { $("nuMsg").className = "err"; $("nuMsg").textContent = e.message; }
+  loadUsers();
+};
+
+async function loadAudit() {
+  const sid = $("auditSession").value.trim();
+  const rows = await api(`/api/audit?limit=300${sid ? `&session=${encodeURIComponent(sid)}` : ""}`).catch(() => []);
+  $("auditRows").replaceChildren(...rows.map(r => { const tr = el("tr");
+    cell(tr, when(r.ts)); cell(tr, r.username || ""); cell(tr, r.role || ""); cell(tr, r.action);
+    cell(tr, r.session_id || ""); cell(tr, r.detail || ""); cell(tr, r.ip || ""); return tr; }));
+}
+$("auditSession").addEventListener("change", loadAudit);
+$("auditVerify").onclick = async () => {
+  const v = await api("/api/audit/verify").catch(e => ({ error: e.message }));
+  $("auditMsg").className = v.ok ? "ok" : "err";
+  $("auditMsg").textContent = v.error || (v.ok ? `Intact (${v.rows} entries)` : `Broken at entry ${v.broken_at}: the log was changed`);
+};
+
+boot();
 </script>
 </body>
 </html>
