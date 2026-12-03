@@ -315,6 +315,41 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
   - real camera photos: normal photos called Normal 37% (6%), AUC 0.83 (0.75), while abnormal photos are still caught (98%)
 - **Still true:** on phone photos it is not good enough yet (see the Part F limits). The Part C models stay saved for comparison.
 
+## Part G results (3 Dec 2026, notebook `ecg_part_g.ipynb`)
+- Continued the 5 Part F models with ECG-Image-Database (PhysioNet): real printed ECGs, scanned and photographed
+  with phones, 50% Normal / 50% Abnormal per epoch. Split fixed before training (D0 folds 1-8 / 9 / 10, D1 70/10/20).
+- Same test pictures for Part F and Part G (per ECG, AUC):
+  - ECG-Image test, phone photos of paper: Part F 0.68 -> Part G 0.94 (specificity at the validation cut-off 0.09 -> 0.71)
+  - ECG-Image test, scans: 0.87 -> 0.96; photos of a screen: 0.70 -> 0.92
+  - PMcardio 66 safe ECGs, real camera: 0.84 -> 1.00, 0/59 abnormal missed
+  - Mendeley 4 groups (5-fold): 0.967 -> 0.963 (no loss)
+- Limits:
+  - Part G trained on the ECG-Image train split, so that test is easier for Part G than for Part F.
+    PMcardio is the fairer test of new pictures, but it has only 7 Normal ECGs.
+  - At the validation cut-off (0.379), 4 of the 7 PMcardio Normal ECGs were called Abnormal.
+  - Retake rate (less than 60% sure) went up from 1.3% to 11%.
+  - D1 (Emory) labels come from GE software, and D1 has no patient numbers.
+  - The target (sensitivity >= 95% and specificity >= 80% on photos) is still NOT met.
+
+### D25 - Final model: Part G (3 Dec 2026, replaces D24)
+- **Decision:** The app uses the **Part G** model (`models/ecg_partg_fold0.pt` to `fold4.pt`, answers averaged),
+  with the grid crop (D22) and the cut-off in `results/partg_cutoff.json`.
+- **Why:** much better than Part F on every photo test, and no loss on Mendeley (see Part G results).
+
+### D26 - Part H plan: longer training, TTA, then our own photos of printed Mendeley ECGs (3 Dec 2026)
+- **H1** (`ecg_part_h.ipynb`, `USE_MENDELEY_PHOTOS = False`): continue the 5 Part G models for 8 more epochs
+  (learning rate 5e-5, 2,400 ECG-Image pictures per epoch). At test time each picture is checked 5 times with
+  small changes and the answers are averaged (TTA). Same split as Part G.
+- **H2** (same notebook, `USE_MENDELEY_PHOTOS = True`): H1 + our own phone photos of 40 printed Mendeley ECGs
+  (pages P01-P40: 20 Normal, 20 Abnormal, 4 + 4 per fold, list in `results/train_print_list.csv`).
+  A photo is used only by the 4 fold models that already trained on that Mendeley ECG.
+- **Test pages P41-P60** = the 20 ECGs from `pick_mendeley_prints.py`. Their photos are never uploaded to Kaggle.
+  Each is tested only with the fold model that never saw that ECG (`model_to_use_for_test` in `*_print_page_folds.csv`).
+- **How the model is chosen:** on VALIDATION only. In each fold the Part G model is also a candidate (epoch 0).
+  Part H replaces Part G only if its validation AUC is at least 0.005 higher. The test results are looked at once.
+- **Why:** in Part G the validation AUC was still rising at the last epoch, and no model has seen real photos of
+  Pakistani (Mendeley-style) ECG paper yet, which is what the doctor's photos look like.
+
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?
@@ -329,8 +364,11 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - [ ] Part E: test on the doctor's photos (D21).
 - [ ] Decide the cut-off for "Abnormal" on separate data (D19).
 - [ ] Check the "Retake photo" rule (D10, 60% sure) with the Part F model (on photos it asks for a retake only 2.7% of the time).
-- [ ] Build the demo with the Part F model and the grid crop, and test it on real phone photos of ECG papers.
+- [ ] Build the demo with the final model (Part G now, D25) and the grid crop, and test it on real phone photos of ECG papers.
 - [x] Find the ECG grid in real phone photos automatically (D22: found in 100% of PMcardio photos).
 - [x] Part F: train with photos too (D23, results above: normal photos called Normal 6% -> 37%).
 - [x] Decide whether Part F replaces Part C as the final model: yes (D24).
 - [ ] Make the model work well on phone photos: more photos of normal ECGs for training (printed and photographed Mendeley ECGs), then test again on the same 66 safe PMcardio ECGs.
+- [ ] Part H1 run (D26), then decide on validation: Part G or Part H.
+- [ ] Print the 60 pages, take photos with 3 phones (landscape), then run Part H2 (D26).
+- [ ] Final test on pages P41-P60 photos and on the doctor's photos (needs the doctor's labels).
