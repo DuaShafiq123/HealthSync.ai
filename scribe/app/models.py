@@ -11,6 +11,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+MAX_QUESTIONS = 10
+
 
 # ---------------- what the doctor types before recording ----------------
 class Patient(BaseModel):
@@ -64,6 +66,17 @@ class FollowUp(BaseModel):
     reason: Optional[str] = None
 
 
+class Question(BaseModel):
+    """A question for the doctor after the visit, about something the conversation left unclear
+    or unsaid. The doctor's answer goes back to the AI, which updates the note (see note.revise)."""
+    id: str
+    question: str                       # in English, one fact per question
+    why: str = ""                       # which part of the note it completes
+    answer_type: Literal["text", "yes_no", "number", "choice"] = "text"
+    options: list[str] = []             # only for "choice"
+    answer: Optional[str] = None        # the doctor's answer (typed or dictated); None = not answered
+
+
 class ConsultNote(BaseModel):
     chief_complaint: str = ""
     history: str = ""
@@ -78,6 +91,12 @@ class ConsultNote(BaseModel):
     patient_summary_urdu: str = ""      # plain Urdu summary the patient can take home
     uncertain: list[str] = []           # things the AI could not make out; the doctor checks these
     dialogue: list[Turn] = []           # transcript split into doctor / patient turns
+    questions: list[Question] = []      # after-visit questions for the doctor (working material)
+
+
+class Answers(BaseModel):
+    """The doctor's answers to the after-visit questions, by question id. Empty text = no answer."""
+    answers: dict[str, str]
 
 
 # ---------------- the shape sent to Claude ----------------
@@ -111,6 +130,13 @@ class _FollowUpOut(BaseModel):
     reason: str
 
 
+class _QuestionOut(BaseModel):
+    question: str
+    why: str
+    answer_type: Literal["text", "yes_no", "number", "choice"]
+    options: list[str]
+
+
 class ConsultNoteOut(BaseModel):
     chief_complaint: str
     history: str
@@ -125,6 +151,7 @@ class ConsultNoteOut(BaseModel):
     patient_summary_urdu: str
     uncertain: list[str]
     dialogue: list[Turn]
+    questions: list[_QuestionOut] = []
 
     def to_note(self) -> ConsultNote:
         n = lambda v: (v or "").strip() or None
@@ -142,7 +169,11 @@ class ConsultNoteOut(BaseModel):
             tests_ordered=self.tests_ordered, advice=self.advice,
             follow_up=FollowUp(needed=f.needed, in_days=in_days, reason=n(f.reason)),
             red_flags=self.red_flags, patient_summary_urdu=self.patient_summary_urdu,
-            uncertain=self.uncertain, dialogue=self.dialogue)
+            uncertain=self.uncertain, dialogue=self.dialogue,
+            questions=[Question(id=f"q{i + 1}", question=q.question.strip(), why=q.why.strip(),
+                                answer_type=q.answer_type,
+                                options=[o.strip() for o in q.options if o.strip()] if q.answer_type == "choice" else [])
+                       for i, q in enumerate([q for q in self.questions if q.question.strip()][:MAX_QUESTIONS])])
 
 
 # ---------------- what the API returns ----------------

@@ -20,9 +20,13 @@ class Settings:
     whisper_language: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_LANGUAGE", "ur"))
     whisper_prompt: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_PROMPT", "ڈاکٹر اور مریض کی گفتگو۔"))
     whisper_device: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_DEVICE", "auto"))
-    # "claude" (real note writing) or "fake"
+    # who writes the note: "claude" (Anthropic API), "local" (open model on the hospital's server) or "fake"
     note_writer: str = field(default_factory=lambda: os.environ.get("SCRIBE_NOTE_WRITER", "claude"))
     claude_model: str = field(default_factory=lambda: os.environ.get("SCRIBE_CLAUDE_MODEL", "claude-opus-5-5"))
+    # "local": an OpenAI-compatible server inside the hospital (vLLM, Ollama, llama.cpp) running an open model
+    local_llm_url: str = field(default_factory=lambda: os.environ.get("SCRIBE_LOCAL_LLM_URL", "http://localhost:8000/v1"))
+    local_llm_model: str = field(default_factory=lambda: os.environ.get("SCRIBE_LOCAL_LLM_MODEL", "Qwen/Qwen3-32B"))
+    local_llm_key: str = field(default_factory=lambda: os.environ.get("SCRIBE_LOCAL_LLM_KEY", ""))
     # Where approved notes go: "fhir" (POST a FHIR transaction bundle), "webhook" (POST our JSON), "none"
     erp_mode: str = field(default_factory=lambda: os.environ.get("SCRIBE_ERP_MODE", "fhir"))
     erp_url: str = field(default_factory=lambda: os.environ.get("SCRIBE_ERP_URL", "http://localhost:8091/fhir"))

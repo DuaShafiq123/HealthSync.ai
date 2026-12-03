@@ -68,6 +68,15 @@
   .history .visit:first-of-type { border-top: 0; }
   .history .visit small { color: var(--muted); }
   .quality { margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .qa { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
+  .qa h4 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
+  .q { padding: 10px 0; border-top: 1px solid var(--line); }
+  .q:first-of-type { border-top: 0; }
+  .q .why { font-size: 12px; color: var(--muted); }
+  .qrow { display: flex; gap: 8px; margin-top: 6px; }
+  .qrow input, .qrow select { flex: 1; }
+  button.small { padding: 6px 12px; font-size: 13px; }
+  button.listening { background: var(--rec); border-color: var(--rec); color: #fff; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -143,6 +152,14 @@
 
       <div id="editor" class="hidden">
         <div class="warn hidden" id="uncertain"><b>Please check:</b><ul></ul></div>
+        <div class="qa hidden" id="qa">
+          <h4>Questions for you</h4>
+          <div class="hint">The AI could not tell these from the conversation. Answer what you can, typed or spoken, then add the answers to the note.</div>
+          <div id="qaList"></div>
+          <div class="actions" style="margin-top:8px">
+            <button id="reviseBtn">Add my answers to the note</button><span id="qaMsg"></span>
+          </div>
+        </div>
         <label for="nChief">Chief complaint</label><input id="nChief">
         <label for="nHistory">History</label><textarea id="nHistory"></textarea>
         <label for="nSymptoms">Symptoms</label><textarea id="nSymptoms"></textarea>
@@ -309,12 +326,95 @@ function fill(n) {
   $("nFuReason").value = n.follow_up.reason || ""; $("nUrdu").value = n.patient_summary_urdu;
   const u = $("uncertain"); u.classList.toggle("hidden", !n.uncertain.length);
   u.querySelector("ul").replaceChildren(...n.uncertain.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+  renderQuestions(n.questions || []);
   $("dialogue").replaceChildren(...n.dialogue.map(t => {
     const p = document.createElement("p"); p.className = "turn";
     const b = document.createElement("b"); b.textContent = t.speaker === "doctor" ? "Doctor: " : t.speaker === "patient" ? "Patient: " : "Other: ";
     p.append(b, t.text); return p;
   }));
 }
+
+// ---------------- after-visit questions ----------------
+let qaDirty = false;          // answers typed since the AI last put them into the note
+function renderQuestions(qs) {
+  $("qa").classList.toggle("hidden", !qs.length);
+  $("qaList").replaceChildren(...qs.map(q => {
+    const box = el("div", null, "q"); box.dataset.id = q.id;
+    box.append(el("div", q.question)); if (q.why) box.append(el("div", q.why, "why"));
+    const row = el("div", null, "qrow");
+    let input;
+    if (q.answer_type === "yes_no" || q.answer_type === "choice") {
+      input = document.createElement("select");
+      const opts = q.answer_type === "yes_no" ? ["Yes", "No"] : q.options;
+      input.append(new Option("Not answered", ""), ...opts.map(o => new Option(o, o)));
+      if (q.answer && !opts.includes(q.answer)) input.append(new Option(q.answer, q.answer));
+    } else {
+      input = document.createElement("input");
+      if (q.answer_type === "number") input.inputMode = "decimal";
+      input.placeholder = "Type or speak the answer";
+    }
+    input.className = "answer"; input.value = q.answer || ""; input.setAttribute("aria-label", q.question);
+    input.addEventListener("input", () => { qaDirty = true; });
+    const mic = el("button", "Speak", "small"); mic.type = "button";
+    mic.onclick = () => dictate(mic, input);
+    row.append(input, mic); box.append(row); return box;
+  }));
+}
+function questionsWithAnswers() {
+  const typed = Object.fromEntries([...$("qaList").querySelectorAll(".q")]
+    .map(b => [b.dataset.id, b.querySelector(".answer").value.trim()]));
+  return (current?.note?.questions || []).map(q => ({ ...q, answer: typed[q.id] || null }));
+}
+
+let dictation = null;         // { button, rec?, stopEarly? } while a spoken answer is being recorded
+async function dictate(button, input) {
+  if (dictation) {            // second press: stop (also when the microphone is still starting)
+    if (dictation.rec) { const d = dictation; dictation = null; d.rec.stop(); }
+    else dictation.stopEarly = true;
+    return;
+  }
+  const d = dictation = { button };
+  button.classList.add("listening"); button.textContent = "Stop";
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch {
+    dictation = null; button.classList.remove("listening"); button.textContent = "Speak";
+    $("qaMsg").className = "err"; $("qaMsg").textContent = "Microphone not available"; return;
+  }
+  const rec = new MediaRecorder(stream); const chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop());
+    button.classList.remove("listening"); button.textContent = "…"; button.disabled = true;
+    try {
+      const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+      if (!blob.size) throw new Error("Nothing was recorded; hold Speak a little longer");
+      const ext = blob.type.includes("mp4") ? "m4a" : blob.type.includes("ogg") ? "ogg" : "webm";
+      const fd = new FormData(); fd.append("audio", blob, `answer.${ext}`);
+      const r = await api(`/api/sessions/${current.id}/dictate`, { method: "POST", body: fd });
+      if (r.text) {
+        if (input.tagName === "SELECT" && ![...input.options].some(o => o.value === r.text)) input.append(new Option(r.text, r.text));
+        input.value = r.text; qaDirty = true;
+      }
+    } catch (e) { $("qaMsg").className = "err"; $("qaMsg").textContent = e.message; }
+    button.textContent = "Speak"; button.disabled = false;
+  };
+  rec.start(); d.rec = rec;
+  if (d.stopEarly) { dictation = null; setTimeout(() => rec.stop(), 300); }
+}
+
+$("reviseBtn").onclick = async () => {
+  const b = $("reviseBtn"); const m = $("qaMsg");
+  if (!questionsWithAnswers().some(q => q.answer)) { m.className = "err"; m.textContent = "Answer at least one question first"; return; }
+  b.disabled = true; m.className = ""; m.textContent = "Adding your answers…";
+  try {
+    await save();
+    const s = await api(`/api/sessions/${current.id}/revise`, { method: "POST" });
+    current = s; fill(s.note); qaDirty = false;
+    m.className = "ok"; m.textContent = "Note updated. Check the changes before approving.";
+  } catch (e) { m.className = "err"; m.textContent = e.message; }
+  b.disabled = false;
+};
 
 // Words the doctor may type; anything else stops the save with a message instead of
 // silently changing the clinical meaning (e.g. "Ruled out" turning into "suspected").
@@ -347,6 +447,7 @@ function collect() {
     patient_summary_urdu: $("nUrdu").value.trim(),
     uncertain: [...$("uncertain").querySelectorAll("li")].map(li => li.textContent),
     dialogue: current?.note?.dialogue || [],
+    questions: questionsWithAnswers(),
   };
 }
 
@@ -358,7 +459,13 @@ $("saveBtn").onclick = async () => {
   try { await save(); $("saveMsg").className = "ok"; $("saveMsg").textContent = "Saved"; }
   catch (e) { $("saveMsg").className = "err"; $("saveMsg").textContent = e.message; }
 };
+let warnedUnapplied = false;
 $("approveBtn").onclick = async () => {
+  if (qaDirty && !warnedUnapplied && questionsWithAnswers().some(q => q.answer)) {
+    warnedUnapplied = true; $("saveMsg").className = "err";
+    $("saveMsg").textContent = "Some answers are not in the note yet. Press \"Add my answers to the note\", or press Approve again to send without them.";
+    return;
+  }
   $("approveBtn").disabled = true;
   try { await save(); render(await api(`/api/sessions/${current.id}/approve`, { method: "POST" })); }
   catch (e) { $("saveMsg").className = "err"; $("saveMsg").textContent = e.message; }
@@ -409,6 +516,7 @@ function watch() {
 }
 
 async function openSession(id) {
+  qaDirty = false; warnedUnapplied = false; $("qaMsg").textContent = "";
   clearInterval(poll); viewing = id; delete $("editor").dataset.filled; $("saveMsg").textContent = "";
   $("uploadRow").classList.toggle("hidden", !(pending && pending.sid === id));
   show("noteCard");

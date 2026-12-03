@@ -6,6 +6,9 @@ Flow for one consultation:
   2. POST /api/sessions/{id}/audio      browser uploads the recording when the doctor presses Stop
      -> background: speech-to-text -> Claude drafts the note -> status "review"
   3. PUT  /api/sessions/{id}/note       doctor edits the draft
+     PUT  /api/sessions/{id}/answers    doctor answers the AI's after-visit questions (typed, or
+     POST /api/sessions/{id}/dictate    spoken: a short clip -> text for one answer)
+     POST /api/sessions/{id}/revise     the AI puts the answers into the note (doctor still reviews)
   4. POST /api/sessions/{id}/approve    doctor approves -> FHIR bundle -> hospital system
 Run:  uvicorn app.main:app --port 8090   (see README for Docker)
 """
@@ -27,8 +30,8 @@ from .erp import ErpClient, ErpError
 from .edits import compare
 from .fhir import build_bundle
 from .stats import summarise
-from .models import ConsultNote, SessionCreate, SessionView
-from .note import NoteError, NoteWriter, make_note_writer
+from .models import Answers, ConsultNote, SessionCreate, SessionView
+from .note import NoteError, NoteWriter, answered, make_note_writer
 from .store import Store, now_iso
 from .transcribe import Transcriber, make_transcriber
 
@@ -38,6 +41,7 @@ LOW_CONFIDENCE = 0.35         # below this, the doctor is warned that the audio 
 AUDIO_TYPES = {"audio/webm": ".webm", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav",
                "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a"}
 EDITABLE = {"review", "send_failed"}
+MAX_DICTATION_MB = 10          # one spoken answer, not a consultation
 
 
 class Login(BaseModel):
@@ -85,6 +89,12 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
             raise HTTPException(404, "No such consultation")
         return s
 
+    def context_for(s: SessionView) -> str:
+        """What the AI may know about the visit besides the transcript. No name, MRN or phone."""
+        return (f"department: {s.department or 'general OPD'}; "
+                f"patient age: {s.patient.age if s.patient.age is not None else 'not given'}; "
+                f"sex: {s.patient.sex or 'not given'}")
+
     # ---------------- background work ----------------
     def process(sid: str) -> None:
         """Background work. Every write is conditional on the status this task expects, so a
@@ -108,11 +118,7 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
                 return
             if not store.transition(sid, busy, status="drafting"):
                 return
-            s = store.get(sid)
-            context = (f"department: {s.department or 'general OPD'}; "
-                       f"patient age: {s.patient.age if s.patient.age is not None else 'not given'}; "
-                       f"sex: {s.patient.sex or 'not given'}")
-            note = get("note_writer").write(transcript, context)
+            note = get("note_writer").write(transcript, context_for(store.get(sid)))
             if conf is not None and conf < LOW_CONFIDENCE:
                 note.uncertain.insert(0, f"Speech recognition confidence was low ({conf:.2f}). "
                                          "Check the whole note against what was said.")
@@ -241,6 +247,72 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         if not store.transition(sid, tuple(EDITABLE), note=note):
             raise HTTPException(409, f"The note cannot be edited now (status: {store.get(sid).status})")
         return store.get(sid)
+
+    @app.put("/api/sessions/{sid}/answers")
+    def save_answers(sid: str, body: Answers) -> SessionView:
+        """Store the doctor's answers on the note. Unknown question ids are refused."""
+        s = must_get(sid)
+        if s.status not in EDITABLE or s.note is None:
+            raise HTTPException(409, f"Answers can be given only while the note is in review (status: {s.status})")
+        ids = {q.id for q in s.note.questions}
+        if unknown := set(body.answers) - ids:
+            raise HTTPException(400, f"Unknown question(s): {', '.join(sorted(unknown))}")
+        note = s.note.model_copy(deep=True)
+        for q in note.questions:
+            if q.id in body.answers:
+                q.answer = body.answers[q.id].strip()[:2000] or None
+        if not store.transition(sid, tuple(EDITABLE), note=note):
+            raise HTTPException(409, "The note changed status while saving; reload it")
+        return store.get(sid)
+
+    @app.post("/api/sessions/{sid}/revise")
+    def revise(sid: str) -> SessionView:
+        """The AI updates the note with the doctor's answers. Runs while the doctor waits (it is
+        short), and only replaces the note if the visit is still in review afterwards."""
+        s = must_get(sid)
+        if s.status not in EDITABLE or s.note is None:
+            raise HTTPException(409, f"Only a note in review can be updated (status: {s.status})")
+        if not answered(s.note):
+            raise HTTPException(400, "Answer at least one question first")
+        transcript = store.raw(sid)["transcript"] or ""
+        try:
+            note = get("note_writer").revise(transcript, s.note, context_for(s))
+        except NoteError as e:
+            raise HTTPException(502, str(e)) from e
+        except Exception as e:
+            log.exception("revising %s failed", sid)
+            raise HTTPException(502, f"Updating the note failed: {type(e).__name__}") from e
+        if not store.transition(sid, tuple(EDITABLE), note=note):
+            raise HTTPException(409, "The note was approved or changed meanwhile; nothing was overwritten")
+        return store.get(sid)
+
+    @app.post("/api/sessions/{sid}/dictate")
+    def dictate(sid: str, request: Request, audio: UploadFile = File(...)) -> dict:
+        """A short spoken answer -> text. The clip is deleted straight after."""
+        s = must_get(sid)
+        if s.status not in EDITABLE:
+            raise HTTPException(409, f"Dictation is for notes in review (status: {s.status})")
+        limit = MAX_DICTATION_MB * 1024 * 1024
+        ctype = (audio.content_type or "").split(";")[0].strip()
+        suffix = AUDIO_TYPES.get(ctype) or os.path.splitext(audio.filename or "")[1].lower()
+        if suffix not in set(AUDIO_TYPES.values()):
+            raise HTTPException(415, f"Unsupported audio type {ctype or audio.filename!r}")
+        path = os.path.join(store.audio_dir, f"{sid}-answer-{os.urandom(4).hex()}{suffix}")
+        try:
+            size = 0
+            with open(path, "wb") as f:
+                while chunk := audio.file.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > limit:
+                        raise HTTPException(413, f"A spoken answer must be under {MAX_DICTATION_MB} MB")
+                    f.write(chunk)
+            if size == 0:
+                raise HTTPException(400, "The recording is empty")
+            text = get("transcriber").transcribe(path).text.strip()
+        finally:
+            if os.path.exists(path):
+                os.remove(path)
+        return {"text": text}
 
     def bundle_for(s: SessionView, approved_at: str) -> dict:
         return build_bundle(patient=s.patient, doctor=s.doctor, department=s.department, note=s.note,

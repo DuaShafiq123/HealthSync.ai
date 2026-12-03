@@ -3,10 +3,11 @@
 One feature of HealthSync. The doctor presses **Start** at the beginning of a consultation and **Stop** at the end. The scribe:
 
 1. **Transcribes** the conversation (Urdu, English or mixed) with Whisper, running on the hospital's own computer.
-2. **Drafts the note** with Claude: complaint, history, symptoms (including denied ones), examination, diagnoses, medicines, tests, advice, follow-up, red flags, and a short Urdu summary for the patient. Anything unclear goes in a **"Please check"** list.
-3. **Waits for the doctor.** The doctor edits and approves. Nothing reaches the hospital system without approval.
-4. **Sends** the approved note to the hospital system as **FHIR R4** records (Patient, Encounter, Condition, MedicationRequest, ServiceRequest, Flag, Appointment, Composition). FHIR is the standard most HMS / ERP / EMR systems can import. A plain JSON webhook mode exists for systems without FHIR.
-5. **Learns how good it is.** The AI draft is kept next to the approved note. Every change the doctor makes is counted: an added item means the AI missed it, a removed item means the AI got it wrong.
+2. **Drafts the note** with AI (Claude, or an open model on the hospital's own server: `SCRIBE_NOTE_WRITER=claude|local`): complaint, history, symptoms (including denied ones), examination, diagnoses, medicines, tests, advice, follow-up, red flags, and a short Urdu summary for the patient. Anything unclear goes in a **"Please check"** list.
+3. **Asks the doctor 5 to 10 questions** about what the conversation left out (a dose, the follow-up time, allergies, whether a test was ordered). The doctor answers by typing or speaking; **"Add my answers to the note"** has the AI put each answer in the right place.
+4. **Waits for the doctor.** The doctor edits and approves. Nothing reaches the hospital system without approval.
+5. **Sends** the approved note to the hospital system as **FHIR R4** records (Patient, Encounter, Condition, MedicationRequest, ServiceRequest, Flag, Appointment, Composition). FHIR is the standard most HMS / ERP / EMR systems can import. A plain JSON webhook mode exists for systems without FHIR.
+6. **Learns how good it is.** The AI draft is kept next to the approved note. Every change the doctor makes is counted: an added item means the AI missed it, a removed item means the AI got it wrong.
 
 When the doctor types an MR number, the patient's **previous visits** (complaint, diagnoses, medicines) appear above the consent box.
 
@@ -52,13 +53,15 @@ With a real system, run only the scribe: `docker compose up -d scribe`.
 
 - **Access codes.** `SCRIBE_ACCESS_CODE` protects the doctor's screen, `ERP_ACCESS_CODE` the dashboard, and `SCRIBE_ERP_TOKEN` the link between the two. Without them, anyone who can reach the ports can read notes, so always set them on a hospital network.
 - **Consent first.** A recording cannot start until the doctor confirms that the patient and doctor agreed.
-- **Identifiers stay local.** Only the transcript, age, sex and department go to Claude. The patient's name, MR number and phone never leave the hospital computer.
+- **Identifiers stay local.** Only the transcript, age, sex and department (and the doctor's answers) go to the note AI. The patient's name, MR number and phone never leave the hospital computer. With `SCRIBE_NOTE_WRITER=local` nothing leaves the building at all.
 - **Audio is deleted** as soon as it is transcribed (`SCRIBE_KEEP_AUDIO=false`).
 - **The doctor approves every note.** The AI drafts and never decides. Once a note is sent, it is locked.
 - **No guessing.** The AI writes only what was said. Unclear words, doses or drug names are listed under "Please check". If speech recognition confidence is low, the doctor is warned at the top of the note.
 - If the hospital system is down, the note waits as "not sent" and can be sent again. Nothing is lost.
 
 ## Speech-to-text model
+
+**Our fine-tuned model (3 Dec 2026).** Whisper large-v3-turbo fine-tuned on 47 h of Urdu-English code-switched speech plus 8.5 h of synthetic medical dialogue (scripts in `train/`). Urdu words come out in Urdu script and English words in English (`blood pressure`, `MRI`, `X-ray`). On the hand-checked UrduSpeech benchmark (1,029 clips, speakers never seen in training): word error 84% → 18%, clips stuck in a repetition loop 10% → 0.1%, English words written in English 8% → 83%. Not yet measured on real consultations. To use it, put the converted model in `./models/ct2_p2_int8` (mounted read-only at `/finetuned`) and set `SCRIBE_WHISPER_MODEL=/finetuned/ct2_p2_int8`.
 
 Set with `SCRIBE_WHISPER_MODEL`. From the Hugging Face survey of 18 Nov 2026:
 
