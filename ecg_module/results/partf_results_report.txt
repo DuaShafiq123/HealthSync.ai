@@ -1,0 +1,44 @@
+Part F vs Part C on exactly the same test pictures. Cut-off 50% for both.
+PMcardio test: 66 safe ECGs, 660 photos (grid crop D22).
+
+ model                                   test    n  accuracy  sensitivity  specificity   auc missed_abnormal false_alarms  macro_f1
+Part C             Mendeley 4 groups (5-fold)  491     0.951          NaN          NaN   NaN             NaN          NaN     0.926
+Part C   Mendeley Normal vs Abnormal (5-fold)  491     0.980        0.980        0.979 0.998           7/349        3/142       NaN
+Part C         PTB-XL test, drawn (1000 ECGs) 1000     0.864        0.774        0.954 0.942         113/500       23/500       NaN
+Part C               PMcardio photos, per ECG   66     0.894        1.000        0.000 0.833            0/59          7/7       NaN
+Part C             PMcardio photos, per photo  660     0.891        0.988        0.071 0.765           7/590        65/70       NaN
+Part C   PMcardio REAL CAMERA photos, per ECG   66     0.894        1.000        0.000 0.835            0/59          7/7       NaN
+Part C PMcardio REAL CAMERA photos, per photo  468     0.897        0.995        0.061 0.754           2/419        46/49       NaN
+Part F             Mendeley 4 groups (5-fold)  491     0.967          NaN          NaN   NaN             NaN          NaN     0.949
+Part F   Mendeley Normal vs Abnormal (5-fold)  491     0.982        0.983        0.979 0.997           6/349        3/142       NaN
+Part F         PTB-XL test, drawn (1000 ECGs) 1000     0.876        0.802        0.950 0.944          99/500       25/500       NaN
+Part F               PMcardio photos, per ECG   66     0.939        1.000        0.429 0.840            0/59          4/7       NaN
+Part F             PMcardio photos, per photo  660     0.923        0.986        0.386 0.841           8/590        43/70       NaN
+Part F   PMcardio REAL CAMERA photos, per ECG   66     0.939        1.000        0.429 0.840            0/59          4/7       NaN
+Part F PMcardio REAL CAMERA photos, per photo  468     0.917        0.981        0.367 0.831           8/419        31/49       NaN
+
+Part C: PMcardio photos where the model asks for a retake (less than 60% sure): 4.1%
+
+Part C, real camera folders:
+                 photos normal_called_normal abnormal_called_abnormal
+folder                                                               
+photos_bents         68                  2/7                    60/61
+photos_crumbles      66                  0/7                    59/59
+photos_doogee        68                  1/7                    61/61
+photos_iphone        68                  0/7                    61/61
+photos_samsung       68                  0/7                    61/61
+photos_scans         66                  0/7                    59/59
+photos_screens       64                  0/7                    56/57
+
+Part F: PMcardio photos where the model asks for a retake (less than 60% sure): 2.7%
+
+Part F, real camera folders:
+                 photos normal_called_normal abnormal_called_abnormal
+folder                                                               
+photos_bents         68                  3/7                    61/61
+photos_crumbles      66                  3/7                    53/59
+photos_doogee        68                  4/7                    60/61
+photos_iphone        68                  2/7                    61/61
+photos_samsung       68                  3/7                    61/61
+photos_scans         66                  3/7                    59/59
+photos_screens       64                  0/7                    56/57

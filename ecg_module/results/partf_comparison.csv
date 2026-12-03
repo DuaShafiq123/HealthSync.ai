@@ -1,0 +1,15 @@
+model,test,n,accuracy,sensitivity,specificity,auc,missed_abnormal,false_alarms,macro_f1
+Part C,Mendeley 4 groups (5-fold),491,0.951,,,,,,0.926
+Part C,Mendeley Normal vs Abnormal (5-fold),491,0.98,0.98,0.979,0.998,7/349,3/142,
+Part C,"PTB-XL test, drawn (1000 ECGs)",1000,0.864,0.774,0.954,0.942,113/500,23/500,
+Part C,"PMcardio photos, per ECG",66,0.894,1.0,0.0,0.833,0/59,7/7,
+Part C,"PMcardio photos, per photo",660,0.891,0.988,0.071,0.765,7/590,65/70,
+Part C,"PMcardio REAL CAMERA photos, per ECG",66,0.894,1.0,0.0,0.835,0/59,7/7,
+Part C,"PMcardio REAL CAMERA photos, per photo",468,0.897,0.995,0.061,0.754,2/419,46/49,
+Part F,Mendeley 4 groups (5-fold),491,0.967,,,,,,0.949
+Part F,Mendeley Normal vs Abnormal (5-fold),491,0.982,0.983,0.979,0.997,6/349,3/142,
+Part F,"PTB-XL test, drawn (1000 ECGs)",1000,0.876,0.802,0.95,0.944,99/500,25/500,
+Part F,"PMcardio photos, per ECG",66,0.939,1.0,0.429,0.84,0/59,4/7,
+Part F,"PMcardio photos, per photo",660,0.923,0.986,0.386,0.841,8/590,43/70,
+Part F,"PMcardio REAL CAMERA photos, per ECG",66,0.939,1.0,0.429,0.84,0/59,4/7,
+Part F,"PMcardio REAL CAMERA photos, per photo",468,0.917,0.981,0.367,0.831,8/419,31/49,

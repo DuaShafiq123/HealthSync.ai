@@ -197,7 +197,7 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
   - All tests so far use clean scans or drawn images, not phone photos.
   - MI has only 30 images, so its score changes by about 3% per image.
 
-### D19 - Final model: Part C "Combined" (2 Dec 2026)
+### D19 - Final model: Part C "Combined" (2 Dec 2026; replaced by D24)
 - **Decision:** The app uses the Part C Combined model: all 5 fold models (`models/ecg_partc_combined_fold0.pt` to `fold4.pt`), with their answers averaged.
 - **Why:** It keeps the Mendeley result (0.951 for 4 groups, 0.980 for Normal vs Abnormal) and is much better on ECGs from another country (0.864 vs 0.725). Averaging 5 models is usually more stable than one.
 - **Not decided yet:** whether to make the model say "Abnormal" more easily (a lower cut-off than 50%), to miss fewer sick patients. This must be chosen on data that is not used for the final test, so the score stays honest.
@@ -264,6 +264,57 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - **Decision:** Photos are prepared with the grid crop from now on (it is in `ecg_part_d.ipynb`).
 - **Not decided yet:** colour or grey (colour had the higher AUC, 0.864 vs 0.801; grey had slightly fewer false alarms).
 
+### D23 - Part F: teach the model real phone photos (3 Dec 2026)
+- **Why:** Part D showed that the Part C model calls almost every phone photo "Abnormal". The grid crop (D22) helped it see the difference, but it had never learned what photos look like.
+- **How:** Continue training the 5 Part C fold models (not from zero) for 6 more epochs, learning rate 1e-4 (Part C: 3e-4). Each epoch mixes:
+  - 1,000 Mendeley images (training folds only, as before)
+  - 2,000 drawn PTB-XL ECGs (same 8,000 training ECGs as Part C): half in the Mendeley style, half in **new styles** (pink, green, blue, grey, yellow grids; 3x4+1R, 3x4, 6x2, 6x2+1R and 12x1 layouts)
+  - 400 **real PMcardio photos**, only of the 28 PMcardio ECGs whose patient was already in Part C training (so they could never be used for testing). 20 photos per ECG, all 7 real camera folders first, all grid-cropped (D22). Normal and Abnormal photos are picked equally often.
+  - Stronger photo-like changes during training: shadows on one side, bigger colour changes, more grey pictures, more tilt and perspective.
+- **Only 1 of the 28 PMcardio training ECGs is normal**, so all real "normal photos" came from one patient. That is why only 400 photos per epoch were used: with 1,000, that one ECG would be repeated far too often.
+- **Fair test, same pictures for Part C and Part F:** the 66 safe PMcardio ECGs (7 Normal, 59 Abnormal; no patient in any training), 10 photos each = 660 photos, of which 468 are real camera photos; the same 5 Mendeley folds; the same 1,000 PTB-XL test ECGs.
+- **Practical problems solved on the way:**
+  - The PMcardio server (Zenodo) blocks computers that send too many requests. Downloads now use 1 request per photo, at most 1 per second, and wait when the server is busy.
+  - The first results step gave "NaN" because testing used the GPU's half-precision mode. Testing now runs in full precision (`ecg_part_f_results.ipynb`); the trained models were not affected.
+  - `ecg_pmcardio_download.ipynb` (CPU only) can download and save the test photos once, so a slow server does not waste GPU hours.
+
+## Part F results (3 Dec 2026, notebooks `ecg_part_f.ipynb` and `ecg_part_f_results.ipynb`)
+- **Training:** about 46 s per epoch. Last epoch, Mendeley test fold: 4 groups 0.959-0.980, Normal vs Abnormal 0.969-0.990 in all 5 folds, so the model did not forget the Mendeley ECGs.
+- **Part C vs Part F on exactly the same pictures** (cut-off 50%):
+
+  | Test | Part C | **Part F** |
+  |---|---|---|
+  | Mendeley 4 groups, accuracy / macro F1 | 0.951 / 0.926 | **0.967 / 0.949** |
+  | Mendeley Normal vs Abnormal, accuracy | 0.980 | 0.982 |
+  | PTB-XL test (1,000), accuracy | 0.864 | **0.876** |
+  | PTB-XL sensitivity / specificity | 0.774 / 0.954 | 0.802 / 0.950 |
+  | PMcardio photos per ECG (66): specificity | **0/7 = 0.000** | **3/7 = 0.429** |
+  | PMcardio photos per ECG: sensitivity | 59/59 = 1.000 | 59/59 = 1.000 |
+  | PMcardio photos per photo (660): specificity / sensitivity | 0.071 / 0.988 | **0.386** / 0.986 |
+  | PMcardio photos per photo: AUC | 0.765 | **0.841** |
+  | Real camera photos per photo (468): specificity / sensitivity | 3/49 = 0.061 / 0.995 | **18/49 = 0.367** / 0.981 |
+  | Real camera photos per photo: AUC | 0.754 | **0.831** |
+  | Photos where the model asks for a retake (D10) | 4.1% | 2.7% |
+
+- **Real camera folders, normal photos called Normal (out of 7) - Part C -> Part F:** bent paper 2 -> 3, crumpled 0 -> 3, Doogee 1 -> 4, iPhone 0 -> 2, Samsung 0 -> 3, scans 0 -> 3, **screens 0 -> 0**. Abnormal photos caught stayed 56-61 of 57-61 in every folder, except crumpled paper (59 -> 53 of 59).
+- **What this shows:**
+  - Training with photos helps: on real camera photos, normal photos called Normal went from 6% to 37%, and the AUC from 0.75 to 0.83, while almost all abnormal photos are still caught.
+  - Nothing got worse on scans and drawn ECGs: Mendeley and PTB-XL are equal or slightly better.
+- **Limits:**
+  - **Still not good enough for real phone use:** about 6 of 10 normal photos are still called "Abnormal", and the retake rule almost never triggers (the model is too sure of itself).
+  - Only 7 normal ECGs in the photo test, so 3/7 is a rough number.
+  - Only 1 normal ECG for photo training. More photos of normal ECGs are the clearest next step (for example printed and photographed Mendeley ECGs: 142 are normal).
+  - Photos of computer screens still fail completely.
+  - PMcardio printouts are German-style; Pakistani phone photos (Part E) are still untested.
+
+### D24 - Final model: Part F (3 Dec 2026, replaces D19)
+- **Decision:** The app uses the **Part F** model: all 5 fold models (`models/ecg_partf_fold0.pt` to `fold4.pt`), with their answers averaged. Photos are prepared with the grid crop (D22).
+- **Why:** Part F is equal or better than Part C on every test, on exactly the same pictures:
+  - Mendeley 4 groups 0.967 (Part C 0.951), Normal vs Abnormal 0.982 (0.980)
+  - PTB-XL 0.876 (0.864)
+  - real camera photos: normal photos called Normal 37% (6%), AUC 0.83 (0.75), while abnormal photos are still caught (98%)
+- **Still true:** on phone photos it is not good enough yet (see the Part F limits). The Part C models stay saved for comparison.
+
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?
@@ -277,7 +328,9 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - [x] Part D: phone-photo test with PMcardio (results above: does not work on photos yet).
 - [ ] Part E: test on the doctor's photos (D21).
 - [ ] Decide the cut-off for "Abnormal" on separate data (D19).
-- [ ] Check the "Retake photo" rule (D10, 60% sure) with the Part C model.
-- [ ] Build the demo with the Part C model and test it on real phone photos of ECG papers.
+- [ ] Check the "Retake photo" rule (D10, 60% sure) with the Part F model (on photos it asks for a retake only 2.7% of the time).
+- [ ] Build the demo with the Part F model and the grid crop, and test it on real phone photos of ECG papers.
 - [x] Find the ECG grid in real phone photos automatically (D22: found in 100% of PMcardio photos).
-- [ ] Make the model work on phone photos. Proposed, not decided: "Part F" = train with photos too (PMcardio photos of the 28 ECGs that cannot be used for testing, PTB-XL drawn in more grid colours and layouts, grid crop built in), then test again on the same 66 safe ECGs.
+- [x] Part F: train with photos too (D23, results above: normal photos called Normal 6% -> 37%).
+- [x] Decide whether Part F replaces Part C as the final model: yes (D24).
+- [ ] Make the model work well on phone photos: more photos of normal ECGs for training (printed and photographed Mendeley ECGs), then test again on the same 66 safe PMcardio ECGs.
