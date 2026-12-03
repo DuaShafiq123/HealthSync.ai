@@ -1,0 +1,14 @@
+{
+ "cutoff": {
+  "Part G": 0.3790999948978424,
+  "Part H": 0.30880001187324524,
+  "Part H + TTA": 0.3504999876022339
+ },
+ "validation_auc": {
+  "Part G": 0.9302,
+  "Part H": 0.943,
+  "Part H + TTA": 0.9478
+ },
+ "chosen_on_validation": "Part H + TTA",
+ "tta_versions": 5
+}

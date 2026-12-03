@@ -1,0 +1,175 @@
+parth1: Part G vs Part H vs Part H + TTA on exactly the same test pictures. Our Mendeley photos used: False (0 photos).
+Chosen on VALIDATION (before looking at the test): Part H + TTA. Validation AUC: {'Part G': np.float64(0.93), 'Part H': np.float64(0.943), 'Part H + TTA': np.float64(0.948)}
+Cut-offs chosen on validation only: {'Part G': 0.3790999948978424, 'Part H': 0.30880001187324524, 'Part H + TTA': 0.3504999876022339}. Kept epochs per fold (0 = Part G kept): [6, 7, 1, 5, 2]. PMcardio used: True.
+Limits: D1 (Emory) has no patient numbers, so two ECGs of one patient could be in different splits; D1 labels come from GE software, not a doctor.
+
+ECG counts:
+label            Abnormal  Normal
+source    split                  
+D0 PTB-XL test         59      39
+          train       452     274
+          val          49      33
+D1 Emory  test        106      87
+          train       367     307
+          val          52      44
+
+TARGETS:
+Part G | ECG-Image test all | photo of paper | per ECG: sens 0.94, spec 0.71 -> target NOT met
+Part G | PMcardio 66 safe ECGs | real camera | per ECG: sens 1.00, spec 0.43 -> target NOT met
+Part H | ECG-Image test all | photo of paper | per ECG: sens 0.95, spec 0.68 -> target NOT met
+Part H | PMcardio 66 safe ECGs | real camera | per ECG: sens 1.00, spec 0.43 -> target NOT met
+Part H + TTA | ECG-Image test all | photo of paper | per ECG: sens 0.93, spec 0.79 -> target NOT met
+Part H + TTA | PMcardio 66 safe ECGs | real camera | per ECG: sens 1.00, spec 0.43 -> target NOT met
+
+Part G: test pictures where the model would ask for a retake (less than 60% sure): 11.0%
+Part H: test pictures where the model would ask for a retake (less than 60% sure): 9.8%
+Part H + TTA: test pictures where the model would ask for a retake (less than 60% sure): 10.0%
+
+       model                                                     test                    cut_off    n  n_normal  n_abnormal  accuracy  sensitivity  specificity   auc missed_abnormal false_alarms  macro_f1
+      Part G  ECG-Image test D0 PTB-XL | photo of paper | per picture                50% (0.500)  294     117.0       177.0     0.844        0.808        0.897 0.917          34/177       12/117       NaN
+      Part G  ECG-Image test D0 PTB-XL | photo of paper | per picture validation cut-off (0.379)  294     117.0       177.0     0.857        0.864        0.846 0.917          24/177       18/117       NaN
+      Part G      ECG-Image test D0 PTB-XL | photo of paper | per ECG                50% (0.500)   98      39.0        59.0     0.837        0.797        0.897 0.930           12/59         4/39       NaN
+      Part G      ECG-Image test D0 PTB-XL | photo of paper | per ECG validation cut-off (0.379)   98      39.0        59.0     0.857        0.881        0.821 0.930            7/59         7/39       NaN
+      Part G            ECG-Image test D0 PTB-XL | scan | per picture                50% (0.500)  392     156.0       236.0     0.827        0.771        0.910 0.919          54/236       14/156       NaN
+      Part G            ECG-Image test D0 PTB-XL | scan | per picture validation cut-off (0.379)  392     156.0       236.0     0.855        0.873        0.827 0.919          30/236       27/156       NaN
+      Part G                ECG-Image test D0 PTB-XL | scan | per ECG                50% (0.500)   98      39.0        59.0     0.837        0.797        0.897 0.924           12/59         4/39       NaN
+      Part G                ECG-Image test D0 PTB-XL | scan | per ECG validation cut-off (0.379)   98      39.0        59.0     0.857        0.864        0.846 0.924            8/59         6/39       NaN
+      Part G ECG-Image test D0 PTB-XL | photo of screen | per picture                50% (0.500)   98      39.0        59.0     0.735        0.627        0.897 0.884           22/59         4/39       NaN
+      Part G ECG-Image test D0 PTB-XL | photo of screen | per picture validation cut-off (0.379)   98      39.0        59.0     0.796        0.746        0.872 0.884           15/59         5/39       NaN
+      Part G     ECG-Image test D0 PTB-XL | photo of screen | per ECG                50% (0.500)   98      39.0        59.0     0.735        0.627        0.897 0.884           22/59         4/39       NaN
+      Part G     ECG-Image test D0 PTB-XL | photo of screen | per ECG validation cut-off (0.379)   98      39.0        59.0     0.796        0.746        0.872 0.884           15/59         5/39       NaN
+      Part G   ECG-Image test D1 Emory | photo of paper | per picture                50% (0.500)  193      87.0       106.0     0.834        0.736        0.954 0.951          28/106         4/87       NaN
+      Part G   ECG-Image test D1 Emory | photo of paper | per picture validation cut-off (0.379)  193      87.0       106.0     0.829        0.972        0.655 0.951           3/106        30/87       NaN
+      Part G       ECG-Image test D1 Emory | photo of paper | per ECG                50% (0.500)  193      87.0       106.0     0.834        0.736        0.954 0.951          28/106         4/87       NaN
+      Part G       ECG-Image test D1 Emory | photo of paper | per ECG validation cut-off (0.379)  193      87.0       106.0     0.829        0.972        0.655 0.951           3/106        30/87       NaN
+      Part G             ECG-Image test D1 Emory | scan | per picture                50% (0.500)  386     174.0       212.0     0.915        0.925        0.902 0.976          16/212       17/174       NaN
+      Part G             ECG-Image test D1 Emory | scan | per picture validation cut-off (0.379)  386     174.0       212.0     0.927        0.967        0.879 0.976           7/212       21/174       NaN
+      Part G                 ECG-Image test D1 Emory | scan | per ECG                50% (0.500)  193      87.0       106.0     0.907        0.915        0.897 0.978           9/106         9/87       NaN
+      Part G                 ECG-Image test D1 Emory | scan | per ECG validation cut-off (0.379)  193      87.0       106.0     0.933        0.972        0.885 0.978           3/106        10/87       NaN
+      Part G  ECG-Image test D1 Emory | photo of screen | per picture                50% (0.500)  193      87.0       106.0     0.870        0.915        0.816 0.952           9/106        16/87       NaN
+      Part G  ECG-Image test D1 Emory | photo of screen | per picture validation cut-off (0.379)  193      87.0       106.0     0.845        0.925        0.747 0.952           8/106        22/87       NaN
+      Part G      ECG-Image test D1 Emory | photo of screen | per ECG                50% (0.500)  193      87.0       106.0     0.870        0.915        0.816 0.952           9/106        16/87       NaN
+      Part G      ECG-Image test D1 Emory | photo of screen | per ECG validation cut-off (0.379)  193      87.0       106.0     0.845        0.925        0.747 0.952           8/106        22/87       NaN
+      Part G        ECG-Image test all | photo of paper | per picture                50% (0.500)  487     204.0       283.0     0.840        0.781        0.922 0.922          62/283       16/204       NaN
+      Part G        ECG-Image test all | photo of paper | per picture validation cut-off (0.379)  487     204.0       283.0     0.846        0.905        0.765 0.922          27/283       48/204       NaN
+      Part G            ECG-Image test all | photo of paper | per ECG                50% (0.500)  291     126.0       165.0     0.835        0.758        0.937 0.939          40/165        8/126       NaN
+      Part G            ECG-Image test all | photo of paper | per ECG validation cut-off (0.379)  291     126.0       165.0     0.838        0.939        0.706 0.939          10/165       37/126       NaN
+      Part G                  ECG-Image test all | scan | per picture                50% (0.500)  778     330.0       448.0     0.870        0.844        0.906 0.952          70/448       31/330       NaN
+      Part G                  ECG-Image test all | scan | per picture validation cut-off (0.379)  778     330.0       448.0     0.891        0.917        0.855 0.952          37/448       48/330       NaN
+      Part G                      ECG-Image test all | scan | per ECG                50% (0.500)  291     126.0       165.0     0.883        0.873        0.897 0.963          21/165       13/126       NaN
+      Part G                      ECG-Image test all | scan | per ECG validation cut-off (0.379)  291     126.0       165.0     0.907        0.933        0.873 0.963          11/165       16/126       NaN
+      Part G       ECG-Image test all | photo of screen | per picture                50% (0.500)  291     126.0       165.0     0.825        0.812        0.841 0.919          31/165       20/126       NaN
+      Part G       ECG-Image test all | photo of screen | per picture validation cut-off (0.379)  291     126.0       165.0     0.828        0.861        0.786 0.919          23/165       27/126       NaN
+      Part G           ECG-Image test all | photo of screen | per ECG                50% (0.500)  291     126.0       165.0     0.825        0.812        0.841 0.919          31/165       20/126       NaN
+      Part G           ECG-Image test all | photo of screen | per ECG validation cut-off (0.379)  291     126.0       165.0     0.828        0.861        0.786 0.919          23/165       27/126       NaN
+      Part G             PMcardio 66 safe ECGs | all photos | per ECG                50% (0.500)   66       7.0        59.0     0.985        1.000        0.857 1.000            0/59          1/7       NaN
+      Part G             PMcardio 66 safe ECGs | all photos | per ECG validation cut-off (0.379)   66       7.0        59.0     0.955        1.000        0.571 1.000            0/59          3/7       NaN
+      Part G         PMcardio 66 safe ECGs | all photos | per picture                50% (0.500)  660      70.0       590.0     0.973        1.000        0.743 0.994           0/590        18/70       NaN
+      Part G         PMcardio 66 safe ECGs | all photos | per picture validation cut-off (0.379)  660      70.0       590.0     0.956        1.000        0.586 0.994           0/590        29/70       NaN
+      Part G            PMcardio 66 safe ECGs | real camera | per ECG                50% (0.500)   66       7.0        59.0     0.985        1.000        0.857 1.000            0/59          1/7       NaN
+      Part G            PMcardio 66 safe ECGs | real camera | per ECG validation cut-off (0.379)   66       7.0        59.0     0.939        1.000        0.429 1.000            0/59          4/7       NaN
+      Part G        PMcardio 66 safe ECGs | real camera | per picture                50% (0.500)  468      49.0       419.0     0.970        1.000        0.714 0.994           0/419        14/49       NaN
+      Part G        PMcardio 66 safe ECGs | real camera | per picture validation cut-off (0.379)  468      49.0       419.0     0.955        1.000        0.571 0.994           0/419        21/49       NaN
+      Part G                            PTB-XL drawn test (1000 ECGs)                50% (0.500) 1000     500.0       500.0     0.875        0.794        0.956 0.941         103/500       22/500       NaN
+      Part G                            PTB-XL drawn test (1000 ECGs) validation cut-off (0.379) 1000     500.0       500.0     0.869        0.842        0.896 0.941          79/500       52/500       NaN
+      Part G                     Mendeley Normal vs Abnormal (5-fold)                50% (0.500)  491     142.0       349.0     0.982        0.983        0.979 0.996           6/349        3/142       NaN
+      Part G                     Mendeley Normal vs Abnormal (5-fold) validation cut-off (0.379)  491     142.0       349.0     0.980        0.986        0.965 0.996           5/349        5/142       NaN
+      Part G                               Mendeley 4 groups (5-fold)                          -  491       NaN         NaN     0.963          NaN          NaN   NaN             NaN          NaN     0.940
+      Part H  ECG-Image test D0 PTB-XL | photo of paper | per picture                50% (0.500)  294     117.0       177.0     0.806        0.751        0.889 0.923          44/177       13/117       NaN
+      Part H  ECG-Image test D0 PTB-XL | photo of paper | per picture validation cut-off (0.309)  294     117.0       177.0     0.857        0.893        0.803 0.923          19/177       23/117       NaN
+      Part H      ECG-Image test D0 PTB-XL | photo of paper | per ECG                50% (0.500)   98      39.0        59.0     0.827        0.763        0.923 0.931           14/59         3/39       NaN
+      Part H      ECG-Image test D0 PTB-XL | photo of paper | per ECG validation cut-off (0.309)   98      39.0        59.0     0.837        0.881        0.769 0.931            7/59         9/39       NaN
+      Part H            ECG-Image test D0 PTB-XL | scan | per picture                50% (0.500)  392     156.0       236.0     0.844        0.801        0.910 0.931          47/236       14/156       NaN
+      Part H            ECG-Image test D0 PTB-XL | scan | per picture validation cut-off (0.309)  392     156.0       236.0     0.867        0.928        0.776 0.931          17/236       35/156       NaN
+      Part H                ECG-Image test D0 PTB-XL | scan | per ECG                50% (0.500)   98      39.0        59.0     0.837        0.797        0.897 0.937           12/59         4/39       NaN
+      Part H                ECG-Image test D0 PTB-XL | scan | per ECG validation cut-off (0.309)   98      39.0        59.0     0.898        0.932        0.846 0.937            4/59         6/39       NaN
+      Part H ECG-Image test D0 PTB-XL | photo of screen | per picture                50% (0.500)   98      39.0        59.0     0.724        0.593        0.923 0.893           24/59         3/39       NaN
+      Part H ECG-Image test D0 PTB-XL | photo of screen | per picture validation cut-off (0.309)   98      39.0        59.0     0.816        0.797        0.846 0.893           12/59         6/39       NaN
+      Part H     ECG-Image test D0 PTB-XL | photo of screen | per ECG                50% (0.500)   98      39.0        59.0     0.724        0.593        0.923 0.893           24/59         3/39       NaN
+      Part H     ECG-Image test D0 PTB-XL | photo of screen | per ECG validation cut-off (0.309)   98      39.0        59.0     0.816        0.797        0.846 0.893           12/59         6/39       NaN
+      Part H   ECG-Image test D1 Emory | photo of paper | per picture                50% (0.500)  193      87.0       106.0     0.850        0.745        0.977 0.963          27/106         2/87       NaN
+      Part H   ECG-Image test D1 Emory | photo of paper | per picture validation cut-off (0.309)  193      87.0       106.0     0.829        0.991        0.632 0.963           1/106        32/87       NaN
+      Part H       ECG-Image test D1 Emory | photo of paper | per ECG                50% (0.500)  193      87.0       106.0     0.850        0.745        0.977 0.963          27/106         2/87       NaN
+      Part H       ECG-Image test D1 Emory | photo of paper | per ECG validation cut-off (0.309)  193      87.0       106.0     0.829        0.991        0.632 0.963           1/106        32/87       NaN
+      Part H             ECG-Image test D1 Emory | scan | per picture                50% (0.500)  386     174.0       212.0     0.935        0.915        0.960 0.979          18/212        7/174       NaN
+      Part H             ECG-Image test D1 Emory | scan | per picture validation cut-off (0.309)  386     174.0       212.0     0.917        0.958        0.868 0.979           9/212       23/174       NaN
+      Part H                 ECG-Image test D1 Emory | scan | per ECG                50% (0.500)  193      87.0       106.0     0.938        0.925        0.954 0.980           8/106         4/87       NaN
+      Part H                 ECG-Image test D1 Emory | scan | per ECG validation cut-off (0.309)  193      87.0       106.0     0.927        0.962        0.885 0.980           4/106        10/87       NaN
+      Part H  ECG-Image test D1 Emory | photo of screen | per picture                50% (0.500)  193      87.0       106.0     0.896        0.877        0.920 0.959          13/106         7/87       NaN
+      Part H  ECG-Image test D1 Emory | photo of screen | per picture validation cut-off (0.309)  193      87.0       106.0     0.850        0.953        0.724 0.959           5/106        24/87       NaN
+      Part H      ECG-Image test D1 Emory | photo of screen | per ECG                50% (0.500)  193      87.0       106.0     0.896        0.877        0.920 0.959          13/106         7/87       NaN
+      Part H      ECG-Image test D1 Emory | photo of screen | per ECG validation cut-off (0.309)  193      87.0       106.0     0.850        0.953        0.724 0.959           5/106        24/87       NaN
+      Part H        ECG-Image test all | photo of paper | per picture                50% (0.500)  487     204.0       283.0     0.823        0.749        0.926 0.934          71/283       15/204       NaN
+      Part H        ECG-Image test all | photo of paper | per picture validation cut-off (0.309)  487     204.0       283.0     0.846        0.929        0.730 0.934          20/283       55/204       NaN
+      Part H            ECG-Image test all | photo of paper | per ECG                50% (0.500)  291     126.0       165.0     0.842        0.752        0.960 0.950          41/165        5/126       NaN
+      Part H            ECG-Image test all | photo of paper | per ECG validation cut-off (0.309)  291     126.0       165.0     0.832        0.952        0.675 0.950           8/165       41/126       NaN
+      Part H                  ECG-Image test all | scan | per picture                50% (0.500)  778     330.0       448.0     0.889        0.855        0.936 0.960          65/448       21/330       NaN
+      Part H                  ECG-Image test all | scan | per picture validation cut-off (0.309)  778     330.0       448.0     0.892        0.942        0.824 0.960          26/448       58/330       NaN
+      Part H                      ECG-Image test all | scan | per ECG                50% (0.500)  291     126.0       165.0     0.904        0.879        0.937 0.969          20/165        8/126       NaN
+      Part H                      ECG-Image test all | scan | per ECG validation cut-off (0.309)  291     126.0       165.0     0.918        0.952        0.873 0.969           8/165       16/126       NaN
+      Part H       ECG-Image test all | photo of screen | per picture                50% (0.500)  291     126.0       165.0     0.838        0.776        0.921 0.929          37/165       10/126       NaN
+      Part H       ECG-Image test all | photo of screen | per picture validation cut-off (0.309)  291     126.0       165.0     0.838        0.897        0.762 0.929          17/165       30/126       NaN
+      Part H           ECG-Image test all | photo of screen | per ECG                50% (0.500)  291     126.0       165.0     0.838        0.776        0.921 0.929          37/165       10/126       NaN
+      Part H           ECG-Image test all | photo of screen | per ECG validation cut-off (0.309)  291     126.0       165.0     0.838        0.897        0.762 0.929          17/165       30/126       NaN
+      Part H             PMcardio 66 safe ECGs | all photos | per ECG                50% (0.500)   66       7.0        59.0     0.985        1.000        0.857 1.000            0/59          1/7       NaN
+      Part H             PMcardio 66 safe ECGs | all photos | per ECG validation cut-off (0.309)   66       7.0        59.0     0.939        1.000        0.429 1.000            0/59          4/7       NaN
+      Part H         PMcardio 66 safe ECGs | all photos | per picture                50% (0.500)  660      70.0       590.0     0.970        1.000        0.714 0.993           0/590        20/70       NaN
+      Part H         PMcardio 66 safe ECGs | all photos | per picture validation cut-off (0.309)  660      70.0       590.0     0.941        1.000        0.443 0.993           0/590        39/70       NaN
+      Part H            PMcardio 66 safe ECGs | real camera | per ECG                50% (0.500)   66       7.0        59.0     0.985        1.000        0.857 1.000            0/59          1/7       NaN
+      Part H            PMcardio 66 safe ECGs | real camera | per ECG validation cut-off (0.309)   66       7.0        59.0     0.939        1.000        0.429 1.000            0/59          4/7       NaN
+      Part H        PMcardio 66 safe ECGs | real camera | per picture                50% (0.500)  468      49.0       419.0     0.964        1.000        0.653 0.992           0/419        17/49       NaN
+      Part H        PMcardio 66 safe ECGs | real camera | per picture validation cut-off (0.309)  468      49.0       419.0     0.942        1.000        0.449 0.992           0/419        27/49       NaN
+      Part H                            PTB-XL drawn test (1000 ECGs)                50% (0.500) 1000     500.0       500.0     0.875        0.802        0.948 0.942          99/500       26/500       NaN
+      Part H                            PTB-XL drawn test (1000 ECGs) validation cut-off (0.309) 1000     500.0       500.0     0.863        0.880        0.846 0.942          60/500       77/500       NaN
+      Part H                     Mendeley Normal vs Abnormal (5-fold)                50% (0.500)  491     142.0       349.0     0.984        0.986        0.979 0.997           5/349        3/142       NaN
+      Part H                     Mendeley Normal vs Abnormal (5-fold) validation cut-off (0.309)  491     142.0       349.0     0.980        0.989        0.958 0.997           4/349        6/142       NaN
+      Part H                               Mendeley 4 groups (5-fold)                          -  491       NaN         NaN     0.953          NaN          NaN   NaN             NaN          NaN     0.930
+Part H + TTA  ECG-Image test D0 PTB-XL | photo of paper | per picture                50% (0.500)  294     117.0       177.0     0.820        0.780        0.880 0.925          39/177       14/117       NaN
+Part H + TTA  ECG-Image test D0 PTB-XL | photo of paper | per picture validation cut-off (0.350)  294     117.0       177.0     0.864        0.893        0.821 0.925          19/177       21/117       NaN
+Part H + TTA      ECG-Image test D0 PTB-XL | photo of paper | per ECG                50% (0.500)   98      39.0        59.0     0.837        0.797        0.897 0.933           12/59         4/39       NaN
+Part H + TTA      ECG-Image test D0 PTB-XL | photo of paper | per ECG validation cut-off (0.350)   98      39.0        59.0     0.867        0.881        0.846 0.933            7/59         6/39       NaN
+Part H + TTA            ECG-Image test D0 PTB-XL | scan | per picture                50% (0.500)  392     156.0       236.0     0.860        0.831        0.904 0.936          40/236       15/156       NaN
+Part H + TTA            ECG-Image test D0 PTB-XL | scan | per picture validation cut-off (0.350)  392     156.0       236.0     0.890        0.936        0.821 0.936          15/236       28/156       NaN
+Part H + TTA                ECG-Image test D0 PTB-XL | scan | per ECG                50% (0.500)   98      39.0        59.0     0.847        0.814        0.897 0.940           11/59         4/39       NaN
+Part H + TTA                ECG-Image test D0 PTB-XL | scan | per ECG validation cut-off (0.350)   98      39.0        59.0     0.898        0.932        0.846 0.940            4/59         6/39       NaN
+Part H + TTA ECG-Image test D0 PTB-XL | photo of screen | per picture                50% (0.500)   98      39.0        59.0     0.735        0.610        0.923 0.895           23/59         3/39       NaN
+Part H + TTA ECG-Image test D0 PTB-XL | photo of screen | per picture validation cut-off (0.350)   98      39.0        59.0     0.827        0.797        0.872 0.895           12/59         5/39       NaN
+Part H + TTA     ECG-Image test D0 PTB-XL | photo of screen | per ECG                50% (0.500)   98      39.0        59.0     0.735        0.610        0.923 0.895           23/59         3/39       NaN
+Part H + TTA     ECG-Image test D0 PTB-XL | photo of screen | per ECG validation cut-off (0.350)   98      39.0        59.0     0.827        0.797        0.872 0.895           12/59         5/39       NaN
+Part H + TTA   ECG-Image test D1 Emory | photo of paper | per picture                50% (0.500)  193      87.0       106.0     0.829        0.698        0.989 0.964          32/106         1/87       NaN
+Part H + TTA   ECG-Image test D1 Emory | photo of paper | per picture validation cut-off (0.350)  193      87.0       106.0     0.870        0.962        0.759 0.964           4/106        21/87       NaN
+Part H + TTA       ECG-Image test D1 Emory | photo of paper | per ECG                50% (0.500)  193      87.0       106.0     0.829        0.698        0.989 0.964          32/106         1/87       NaN
+Part H + TTA       ECG-Image test D1 Emory | photo of paper | per ECG validation cut-off (0.350)  193      87.0       106.0     0.870        0.962        0.759 0.964           4/106        21/87       NaN
+Part H + TTA             ECG-Image test D1 Emory | scan | per picture                50% (0.500)  386     174.0       212.0     0.938        0.920        0.960 0.980          17/212        7/174       NaN
+Part H + TTA             ECG-Image test D1 Emory | scan | per picture validation cut-off (0.350)  386     174.0       212.0     0.930        0.962        0.891 0.980           8/212       19/174       NaN
+Part H + TTA                 ECG-Image test D1 Emory | scan | per ECG                50% (0.500)  193      87.0       106.0     0.938        0.915        0.966 0.981           9/106         3/87       NaN
+Part H + TTA                 ECG-Image test D1 Emory | scan | per ECG validation cut-off (0.350)  193      87.0       106.0     0.933        0.953        0.908 0.981           5/106         8/87       NaN
+Part H + TTA  ECG-Image test D1 Emory | photo of screen | per picture                50% (0.500)  193      87.0       106.0     0.912        0.896        0.931 0.960          11/106         6/87       NaN
+Part H + TTA  ECG-Image test D1 Emory | photo of screen | per picture validation cut-off (0.350)  193      87.0       106.0     0.860        0.953        0.747 0.960           5/106        22/87       NaN
+Part H + TTA      ECG-Image test D1 Emory | photo of screen | per ECG                50% (0.500)  193      87.0       106.0     0.912        0.896        0.931 0.960          11/106         6/87       NaN
+Part H + TTA      ECG-Image test D1 Emory | photo of screen | per ECG validation cut-off (0.350)  193      87.0       106.0     0.860        0.953        0.747 0.960           5/106        22/87       NaN
+Part H + TTA        ECG-Image test all | photo of paper | per picture                50% (0.500)  487     204.0       283.0     0.823        0.749        0.926 0.938          71/283       15/204       NaN
+Part H + TTA        ECG-Image test all | photo of paper | per picture validation cut-off (0.350)  487     204.0       283.0     0.867        0.919        0.794 0.938          23/283       42/204       NaN
+Part H + TTA            ECG-Image test all | photo of paper | per ECG                50% (0.500)  291     126.0       165.0     0.832        0.733        0.960 0.952          44/165        5/126       NaN
+Part H + TTA            ECG-Image test all | photo of paper | per ECG validation cut-off (0.350)  291     126.0       165.0     0.869        0.933        0.786 0.952          11/165       27/126       NaN
+Part H + TTA                  ECG-Image test all | scan | per picture                50% (0.500)  778     330.0       448.0     0.898        0.873        0.933 0.963          57/448       22/330       NaN
+Part H + TTA                  ECG-Image test all | scan | per picture validation cut-off (0.350)  778     330.0       448.0     0.910        0.949        0.858 0.963          23/448       47/330       NaN
+Part H + TTA                      ECG-Image test all | scan | per ECG                50% (0.500)  291     126.0       165.0     0.907        0.879        0.944 0.972          20/165        7/126       NaN
+Part H + TTA                      ECG-Image test all | scan | per ECG validation cut-off (0.350)  291     126.0       165.0     0.921        0.945        0.889 0.972           9/165       14/126       NaN
+Part H + TTA       ECG-Image test all | photo of screen | per picture                50% (0.500)  291     126.0       165.0     0.852        0.794        0.929 0.930          34/165        9/126       NaN
+Part H + TTA       ECG-Image test all | photo of screen | per picture validation cut-off (0.350)  291     126.0       165.0     0.849        0.897        0.786 0.930          17/165       27/126       NaN
+Part H + TTA           ECG-Image test all | photo of screen | per ECG                50% (0.500)  291     126.0       165.0     0.852        0.794        0.929 0.930          34/165        9/126       NaN
+Part H + TTA           ECG-Image test all | photo of screen | per ECG validation cut-off (0.350)  291     126.0       165.0     0.849        0.897        0.786 0.930          17/165       27/126       NaN
+Part H + TTA             PMcardio 66 safe ECGs | all photos | per ECG                50% (0.500)   66       7.0        59.0     0.970        1.000        0.714 1.000            0/59          2/7       NaN
+Part H + TTA             PMcardio 66 safe ECGs | all photos | per ECG validation cut-off (0.350)   66       7.0        59.0     0.939        1.000        0.429 1.000            0/59          4/7       NaN
+Part H + TTA         PMcardio 66 safe ECGs | all photos | per picture                50% (0.500)  660      70.0       590.0     0.968        1.000        0.700 0.993           0/590        21/70       NaN
+Part H + TTA         PMcardio 66 safe ECGs | all photos | per picture validation cut-off (0.350)  660      70.0       590.0     0.945        1.000        0.486 0.993           0/590        36/70       NaN
+Part H + TTA            PMcardio 66 safe ECGs | real camera | per ECG                50% (0.500)   66       7.0        59.0     0.970        1.000        0.714 1.000            0/59          2/7       NaN
+Part H + TTA            PMcardio 66 safe ECGs | real camera | per ECG validation cut-off (0.350)   66       7.0        59.0     0.939        1.000        0.429 1.000            0/59          4/7       NaN
+Part H + TTA        PMcardio 66 safe ECGs | real camera | per picture                50% (0.500)  468      49.0       419.0     0.964        1.000        0.653 0.991           0/419        17/49       NaN
+Part H + TTA        PMcardio 66 safe ECGs | real camera | per picture validation cut-off (0.350)  468      49.0       419.0     0.947        1.000        0.490 0.991           0/419        25/49       NaN
+Part H + TTA                            PTB-XL drawn test (1000 ECGs)                50% (0.500) 1000     500.0       500.0     0.873        0.798        0.948 0.945         101/500       26/500       NaN
+Part H + TTA                            PTB-XL drawn test (1000 ECGs) validation cut-off (0.350) 1000     500.0       500.0     0.873        0.872        0.874 0.945          64/500       63/500       NaN
+Part H + TTA                     Mendeley Normal vs Abnormal (5-fold)                50% (0.500)  491     142.0       349.0     0.986        0.986        0.986 0.996           5/349        2/142       NaN
+Part H + TTA                     Mendeley Normal vs Abnormal (5-fold) validation cut-off (0.350)  491     142.0       349.0     0.980        0.986        0.965 0.996           5/349        5/142       NaN
+Part H + TTA                               Mendeley 4 groups (5-fold)                          -  491       NaN         NaN     0.957          NaN          NaN   NaN             NaN          NaN     0.938

@@ -350,6 +350,70 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - **Why:** in Part G the validation AUC was still rising at the last epoch, and no model has seen real photos of
   Pakistani (Mendeley-style) ECG paper yet, which is what the doctor's photos look like.
 
+- **Choosing between H1 and H2 (written before any H result is seen):** the validation data (ECG-Image) is German and
+  American ECGs, so it can not show the gain from photos of Pakistani ECG pages. Rule: take **H2** if its validation
+  AUC is not more than 0.005 below H1 (and it passes the Part G rule above). Then test G, H1 and H2 ONCE on the photos
+  of pages P41-P60 and on the doctor's photos, only to report the results. The model is not changed after that.
+- **Ablation:** H2 minus H1 = the gain from our own photos; H1 minus Part G = the gain from longer training and TTA.
+
+### D27 - Demo fixes: paper-first crop fallback, "too close to tell" group, honest chart (4 Dec 2026)
+- **Crop fallback.** A WhatsApp photo of a Cardioline 12x1 ECG on a dark table gave a grid box covering 95% of the
+  photo (E11: 98%), so the model read the table, header text and stamp too. Now, only when the D22 box is missing or
+  covers 92% or more of the photo, the app first finds the white paper (Otsu threshold, largest bright part) and runs
+  the D22 grid finder inside it. All other photos get exactly the same crop as before (checked: 37 of 39 test photos,
+  18 doctor + 20 Mendeley prints + the WhatsApp photo, give identical crops and identical answers).
+- **Effect on the WhatsApp ECG (machine text: sinus rhythm, lateral ST-T abnormality, possible ischemia):** abnormal
+  88% -> 60.0% (just under the D10 line, so now RETAKE). The 88% was partly from reading the table. Groups now MI 49%,
+  HB 33%. 12x1 is a layout the model never saw in training (format group C), so low confidence is expected.
+- **E11 (doctor photo):** abnormal 79% -> 89%, groups MI 43% / HB 39%.
+- **"Most likely group":** when the top two abnormal groups are less than 5 points apart, the app names both
+  ("... or ... (too close to tell)") instead of picking one.
+- **Chart:** `st.bar_chart` auto-scaled the axis (about 18%-39%), cutting the big bars and hiding small ones. Now an
+  Altair bar chart with a fixed 0-100% axis and the percentage written on each bar.
+
+### D28 - "Not sure" zone around the cut-off, chosen on validation (4 Dec 2026, rule written before any result)
+- **Problem:** "not sure" was 40%-60% (D10), built around 50%, but the Part G Normal/Abnormal line is 37.9% (D25).
+  So 38% was called Abnormal straight away while 55% was called "not sure".
+- **Rule (fixed before running):** on Part G **validation** pictures only (PTB-XL fold 9 + 10% of Emory), phone photos
+  of paper, per picture:
+  - **low** = the highest value at or below 0.379 where at least **95%** of validation photos below it are truly Normal
+    (at least 10 photos). Stricter on this side because calling a sick person Normal is the worse mistake.
+  - **high** = the lowest value at or above 0.379 where at least **90%** of validation photos from it up are truly
+    Abnormal (at least 10 photos).
+  - App: below low = Normal, from high = Abnormal, in between = "not sure".
+- **How:** notebook `notebooks/ecg_part_g_notsure_zone.ipynb` on Kaggle (test pictures never loaded). It first checks
+  that its predictions give the same 0.379 cut-off as Part G, then writes `results/partg_notsure_zone.json`.
+- **App:** `ecg_predict.py` uses the zone from that file. Without the file (or if it does not match the 0.379 cut-off),
+  it keeps the old D10 rule.
+- **Results (Kaggle run, 4 Dec 2026, Part G):** check passed (cut-off from these predictions 0.3791 = Part G file).
+  1,040 validation pictures of 178 ECGs, 342 phone photos of paper. Zone: **Normal < 0.179, Abnormal >= 0.445**.
+  | | old rule (D10 + D25) | new rule (D28) |
+  |---|---|---|
+  | "not sure" photos | 15% | 27% |
+  | "Normal" answers right | 92% | 96% (54 photos) |
+  | "Abnormal" answers right | 93% | 90% (197 photos) |
+  Abnormal photos called Normal: 2 of 199. Normal photos called Abnormal: 19 of 143.
+  **Reading:** safer "Normal" answers, but almost twice as many "not sure" photos, and the 96% rests on only 54
+  photos. Not used in the app: the app moved to Part H + TTA (D29), so the zone must be chosen again for that model
+  with the same rule. The rule is NOT changed after seeing this result.
+
+### D29 - Final model: Part H1 + TTA (4 Dec 2026, replaces D25)
+- Part H1 (`ecg_part_h.ipynb`, run `parth1`): the 5 Part G models trained 8 more epochs, best epoch per fold on
+  validation AUC (kept epochs [6, 7, 1, 5, 2]); TTA = 5 small changes per picture, averaged.
+- **Chosen on validation by the D26 rule** (gain >= 0.005): validation AUC Part G 0.930, Part H 0.943, Part H + TTA
+  0.948. Cut-off (95% sensitivity on validation): **0.3505**; validation specificity 0.74 -> 0.87.
+- **Test** (looked at once, phone photos of paper, per ECG, validation cut-off): Part G sens 0.939 / spec 0.706
+  (10 missed / 37 false alarms of 165 / 126); Part H + TTA sens 0.933 / spec 0.786 (11 missed / 27 false alarms);
+  AUC 0.939 -> 0.952. PMcardio real camera per ECG: same (sens 1.00, spec 0.43, 4 of 7 normal ECGs flagged).
+  Mendeley 4 groups: 0.963 -> 0.957 (about 3 of 491 images). Targets (sens >= 0.95, spec >= 0.80) still NOT met.
+- App: `ecg_predict.py` defaults to `ecg_parth1_fold*.pt` + `results/parth1_cutoff.json` (TTA from the file).
+  TTA code in the app is the same as notebook cell 13. About 1.7 s per photo on a CPU (5 models x 5 looks).
+- Doctor photos (smoke test only, no doctor labels yet): E02 (machine: normal) Part G Abnormal 0.69 -> Part H not
+  sure 0.43; the WhatsApp Cardioline photo not sure 0.60 -> Abnormal 0.65; E17 Normal 0.20 -> Abnormal 0.36
+  (just over the 0.35 cut-off, inside what a not-sure zone should catch).
+- Still to do: choose the not-sure zone for Part H + TTA with the D28 rule (needs TTA on validation), unless H2
+  replaces Part H1 first.
+
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?
@@ -372,3 +436,6 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - [ ] Part H1 run (D26), then decide on validation: Part G or Part H.
 - [ ] Print the 60 pages, take photos with 3 phones (landscape), then run Part H2 (D26).
 - [ ] Final test on pages P41-P60 photos and on the doctor's photos (needs the doctor's labels).
+- [ ] Re-test the doctor's photos after D27 (only E11's crop changed).
+- [x] Run `ecg_part_g_notsure_zone.ipynb` on Kaggle and fill in D28 results (done for Part G).
+- [ ] Choose the not-sure zone for the final model (Part H + TTA, or H2 if it replaces it), D28 rule.
