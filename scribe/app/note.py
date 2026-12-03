@@ -47,8 +47,12 @@ one-sided weakness, fainting, blood in vomit or stool). Report them; do not deci
 - Write the clinical note in clear English. Keep drug names as said, corrected only for obvious spelling.
 - patient_summary_urdu: 3 to 6 short sentences in simple Urdu (Urdu script) telling the patient what \
 was found, the medicines with timings, and when to come back. Only facts from the consultation.
-- dialogue: split the transcript into turns and label each speaker as doctor, patient or other, \
-judging from what is said. Keep each turn's original wording and language.
+- dialogue: split the transcript into turns and label each speaker as doctor, patient or other. \
+Keep each turn's original wording and language. If transcript lines start with "Doctor:" or "Patient:", \
+those labels come from voice recognition: keep them. If lines start with "Speaker 1:", "Speaker 2:" and \
+so on, each number is one voice but its role is unknown: decide once which voice is the doctor (who asks \
+the questions, examines, prescribes) and label every line of that voice the same way; any other voice is \
+the patient or a companion ("other"). If there are no labels, judge each turn from what is said.
 - questions: after writing the note, list questions for the doctor about facts a complete outpatient \
 note needs but the conversation left unclear or never said. Typical gaps: a medicine without dose, \
 frequency or duration; a follow-up without a time; whether a test was actually ordered; examination \

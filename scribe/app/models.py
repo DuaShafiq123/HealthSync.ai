@@ -7,7 +7,7 @@ in `uncertain`, never into the note as a fact.
 """
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -26,11 +26,23 @@ class Patient(BaseModel):
     phone: Optional[str] = None
 
 
+class ConsentIn(BaseModel):
+    """What the patient (or their guardian) agreed to, after the consent text was read to them."""
+    recording: bool = Field(description="Record the conversation and have an AI write the draft note")
+    doctor_agreed: bool = True
+    follow_up_calls: bool = False        # an automated call after the visit (wellbeing, next appointment)
+    given_by: Literal["patient", "guardian"] = "patient"
+    guardian_name: Optional[str] = Field(default=None, max_length=120)
+    guardian_relation: Optional[str] = Field(default=None, max_length=60)
+    language: Literal["ur", "en"] = "ur"  # the language the consent text was read in
+
+
 class SessionCreate(BaseModel):
     patient: Patient
     doctor: str = Field(min_length=1)
     department: Optional[str] = None
-    consent: bool = Field(description="Patient AND doctor agreed to the recording")
+    # True (older clients: recording only) or the full consent record
+    consent: Union[ConsentIn, bool] = Field(description="Patient AND doctor agreed to the recording")
 
 
 # ---------------- the note the AI drafts ----------------
@@ -180,6 +192,7 @@ class ConsultNoteOut(BaseModel):
 SessionStatus = Literal[
     "waiting_for_audio", "transcribing", "drafting", "review",
     "sending", "sent", "send_failed", "failed",
+    "withdrawn",                         # the patient withdrew consent; recording, transcript and note deleted
 ]
 
 
@@ -200,6 +213,9 @@ class SessionView(BaseModel):
     sent_at: Optional[str] = None
     edit_stats: Optional[dict] = None    # what the doctor changed in the AI draft (see edits.py)
     doctor_id: Optional[str] = None      # the doctor's account, when accounts are in use
+    consent: Optional[dict] = None       # the consent record (see consent.py)
+    purged_at: Optional[str] = None      # patient data removed by the retention rule
+    speakers: Optional[dict] = None      # how the transcript was split by voice (see diarize.py)
 
 
 class StaffVisit(BaseModel):

@@ -8,6 +8,9 @@ One feature of HealthSync. The doctor presses **Start** at the beginning of a co
 4. **Waits for the doctor.** The doctor edits and approves. Nothing reaches the hospital system without approval.
 5. **Sends** the approved note to the hospital system as **FHIR R4** records (Patient, Encounter, Condition, MedicationRequest, ServiceRequest, Flag, Appointment, Composition). FHIR is the standard most HMS / ERP / EMR systems can import. A plain JSON webhook mode exists for systems without FHIR.
 6. **Learns how good it is.** The AI draft is kept next to the approved note. Every change the doctor makes is counted: an added item means the AI missed it, a removed item means the AI got it wrong.
+7. **Calls the patient afterwards** (if they agreed): a wellbeing call a few days after the visit and a reminder the day before the follow-up, by an automated Urdu voice assistant. Anyone worse, with a warning sign, or wanting a new appointment is flagged for the doctor and the front desk. See [Follow-up calls](#follow-up-calls).
+
+With **speaker separation** on, the transcript says who spoke each line by voice, not by guesswork: the doctor's lines are labelled *Doctor* once they have recorded a 20-second voice sample. See [Doctor and patient voices](#doctor-and-patient-voices).
 
 When the doctor types an MR number, the patient's **previous visits** (complaint, diagnoses, medicines) appear above the consent box.
 
@@ -62,12 +65,40 @@ With a real system, run only the scribe: `docker compose up -d scribe`.
   Passwords are stored as scrypt hashes; 5 wrong passwords lock an account for 15 minutes; resetting a password, changing a role or deactivating a user ends that user's open logins.
 - **Audit log.** Every login, view, edit, approval and account change is recorded with who, role, visit, time and IP. There is no way to edit or delete entries through the scribe, and each entry carries a hash of the one before it, so a change made directly in the database is detected by **Check integrity**.
 - **Before accounts exist** the scribe works as before: open on a laptop, or one shared `SCRIBE_ACCESS_CODE`. `ERP_ACCESS_CODE` protects the demo dashboard and `SCRIBE_ERP_TOKEN` the link between the two. Always use accounts (or at least the codes) on a hospital network.
-- **Consent first.** A recording cannot start until the doctor confirms that the patient and doctor agreed.
+- **Consent, recorded per visit.** The doctor reads a short text to the patient in Urdu or English (it says where the AI runs, how long text is kept and, if switched on, that a computer will call them). The visit stores what was agreed (recording, follow-up calls), who agreed (the patient, or a named guardian and their relation), the language, the exact text with its version and SHA-256, who recorded it and when. It goes to the hospital system as a FHIR **Consent** resource with the note. A recording cannot start without the patient's and the doctor's agreement.
+- **Withdrawal.** "Patient withdrew consent" on a visit deletes its recording, transcript and note and cancels its follow-up calls. If the note was already sent, the scribe says so: the copy in the hospital record is then the hospital's own process.
+- **Encrypted at rest.** Patient details, transcripts, notes, consent records, call results and doctors' voiceprints are encrypted in the database (AES-256-GCM, each value tied to its row so it cannot be moved to another patient). MR numbers are kept as a keyed hash for the history lookup. Set `SCRIBE_DATA_KEY` (generate: `python -m app.crypto`) from the server's secret store; without it a key file is created in the data folder, which protects copies and backups but not a stolen disk. Older databases are encrypted in place at start-up.
+- **Retention.** The scribe is not the medical record; the hospital system is. `SCRIBE_RETENTION_DAYS` (default 30) after a note is sent, or a visit failed or was withdrawn, the transcript, note and patient details are removed from the scribe (dates, status and edit statistics stay, so quality figures still add up). Notes still waiting for the doctor are never removed automatically. Finished calls lose their phone number and what was said on the same schedule. It runs every 6 hours and on **Compliance → Apply retention now**.
+- **Compliance page (admin).** Encryption and key source, retention and what it removed, consent version and withdrawals, where the note AI runs, login mode and audit-log integrity on one page.
 - **Identifiers stay local.** Only the transcript, age, sex and department (and the doctor's answers) go to the note AI. The patient's name, MR number and phone never leave the hospital computer. With `SCRIBE_NOTE_WRITER=local` nothing leaves the building at all.
 - **Audio is deleted** as soon as it is transcribed (`SCRIBE_KEEP_AUDIO=false`).
 - **The doctor approves every note.** The AI drafts and never decides. Once a note is sent, it is locked.
 - **No guessing.** The AI writes only what was said. Unclear words, doses or drug names are listed under "Please check". If speech recognition confidence is low, the doctor is warned at the top of the note.
 - If the hospital system is down, the note waits as "not sent" and can be sent again. Nothing is lost.
+
+## Doctor and patient voices
+
+`SCRIBE_DIARIZE=on` adds speaker separation: a segmentation model (pyannote 3.0, MIT) finds where the voice changes, a speaker-embedding model (3D-Speaker ERes2Net, Apache-2.0) groups the stretches by voice, and each word Whisper heard goes to the voice speaking at that moment. Both run on the CPU through onnxruntime (sherpa-onnx), about 45 MB, downloaded once to `SCRIBE_DIARIZE_MODELS` (or `python -m app.diarize models/diarize`).
+
+- **With a voice sample** (sidebar → *My voice sample*, 20 seconds, once per doctor) the doctor's voice is recognised and labelled *Doctor*; one other voice is *Patient*; a third (a relative) is *Speaker 3* and the note AI decides who it is. Only the voiceprint (numbers, encrypted) is kept, not the recording.
+- **Without a voice sample** the lines are labelled *Speaker 1, 2, …* and the note AI decides once which voice is the doctor's, instead of guessing line by line.
+- If separation fails on a recording, the plain transcript is used and the note says the speakers were worked out from the words. Nothing is lost.
+
+Checked on synthetic consultations (Microsoft neural Urdu voices, plus an English-speaking relative): `python eval/diarize_synthetic.py` gave every line the right speaker (7/7 two voices, 8/8 three voices, doctor voice match 0.92). Synthetic voices are cleaner and more different from each other than two people in a busy OPD, so this has to be measured again on real clinic recordings.
+
+## Follow-up calls
+
+`SCRIBE_CALLS=twilio` (or `fake` for demos) and the patient ticked "agrees to follow-up calls":
+
+| Call | When | What the assistant asks |
+|---|---|---|
+| Wellbeing | `SCRIBE_WELLBEING_AFTER_DAYS` (3) after the visit | Better, same or worse; taking the medicines; side effects; the warning signs the doctor wrote in the note; can they come to the follow-up |
+| Reminder | the day before the follow-up the doctor set | Confirm the appointment, bring reports and medicines; or ask for a new time |
+
+- **Safe by design.** The assistant says it is a computer, asks for the patient (or the guardian who gave consent) by first name and says nothing about the visit until it is them, never gives medical advice or explains a dose, and in an emergency tells them to go to the emergency department or call 1122. "Don't call me again" cancels the remaining calls.
+- **Who sees what.** The doctor sees their patients' calls with the answers and what was said. Staff see a to-do list without clinical detail ("Find a new appointment time", "Asked for a call back", "Could not reach the patient", "For the doctor to review"). Admins see everything; opening it is logged. Every call is in the audit log.
+- **When.** Only inside `SCRIBE_CALL_HOURS` (10-19 hospital time), never during Friday prayers (13:00-15:00); up to `SCRIBE_CALL_ATTEMPTS` (3) tries, two hours apart, then flagged for a person.
+- **How.** The same design as BookedLine: Twilio places the call and streams the audio to `/calls/stream`, which bridges it to the OpenAI Live voice API (G.711 μ-law both ways). The assistant saves its findings with a `save_outcome` tool. Twilio's status callbacks are checked against its signature, and each audio stream carries a signed, one-hour token. Needs `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `OPENAI_API_KEY` and a public HTTPS address in `SCRIBE_PUBLIC_URL` that Twilio can reach.
 
 ## Speech-to-text model
 

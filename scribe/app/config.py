@@ -43,6 +43,35 @@ class Settings:
     admin_name: str = field(default_factory=lambda: os.environ.get("SCRIBE_ADMIN_NAME", "Administrator"))
     admin_password: str = field(default_factory=lambda: os.environ.get("SCRIBE_ADMIN_PASSWORD", ""))
     timezone: str = field(default_factory=lambda: os.environ.get("SCRIBE_TIMEZONE", "Asia/Karachi"))
+    # timed work (retention, follow-up call scheduler); tests switch it off and run it by hand
+    background_jobs: bool = field(default_factory=lambda: _bool("SCRIBE_JOBS", True))
+    # ---- compliance ----
+    # base64 of 32 random bytes (python -m app.crypto). Empty: a key file in the data folder.
+    data_key: str = field(default_factory=lambda: os.environ.get("SCRIBE_DATA_KEY", ""))
+    # days after a note is sent (or a visit fails) before transcript, note and patient details are
+    # removed from the scribe; the hospital system keeps the approved note. 0 = keep.
+    retention_days: int = field(default_factory=lambda: int(os.environ.get("SCRIBE_RETENTION_DAYS", "30")))
+    # ---- follow-up calls (see calls.py) ----
+    # "off", "fake" (simulated calls, for demos and tests) or "twilio" (real calls: Twilio + OpenAI voice)
+    call_provider: str = field(default_factory=lambda: os.environ.get("SCRIBE_CALLS", "off"))
+    wellbeing_after_days: int = field(default_factory=lambda: int(os.environ.get("SCRIBE_WELLBEING_AFTER_DAYS", "3")))
+    call_hours: str = field(default_factory=lambda: os.environ.get("SCRIBE_CALL_HOURS", "10-19"))
+    call_attempts: int = field(default_factory=lambda: int(os.environ.get("SCRIBE_CALL_ATTEMPTS", "3")))
+    hospital_name: str = field(default_factory=lambda: os.environ.get("SCRIBE_HOSPITAL_NAME", "the hospital"))
+    hospital_phone: str = field(default_factory=lambda: os.environ.get("SCRIBE_HOSPITAL_PHONE", ""))
+    public_url: str = field(default_factory=lambda: os.environ.get("SCRIBE_PUBLIC_URL", ""))
+    twilio_sid: str = field(default_factory=lambda: os.environ.get("TWILIO_ACCOUNT_SID", ""))
+    twilio_token: str = field(default_factory=lambda: os.environ.get("TWILIO_AUTH_TOKEN", ""))
+    twilio_from: str = field(default_factory=lambda: os.environ.get("TWILIO_FROM_NUMBER", ""))
+    openai_api_key: str = field(default_factory=lambda: os.environ.get("OPENAI_API_KEY", ""))
+    openai_live_url: str = field(default_factory=lambda: os.environ.get("OPENAI_LIVE_URL", "wss://api.openai.com/v1/live/sessions"))
+    openai_live_model: str = field(default_factory=lambda: os.environ.get("OPENAI_LIVE_MODEL", "gpt-live-1.1"))
+    openai_delegate_model: str = field(default_factory=lambda: os.environ.get("OPENAI_DELEGATE_MODEL", "gpt-6-luna"))
+    openai_live_voice: str = field(default_factory=lambda: os.environ.get("OPENAI_LIVE_VOICE", "marin"))
+    # ---- speaker separation (see diarize.py) ----
+    # "on": tell doctor and patient apart by voice; "off": the note AI works it out from the words
+    diarize: str = field(default_factory=lambda: os.environ.get("SCRIBE_DIARIZE", "off"))
+    diarize_models: str = field(default_factory=lambda: os.environ.get("SCRIBE_DIARIZE_MODELS", "/models/diarize"))
 
 
 def get_settings() -> Settings:

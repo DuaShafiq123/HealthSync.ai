@@ -26,10 +26,12 @@ def erp(tmp_path):
 
 
 def make_scribe(tmp_path, erp_http, transcriber=None, note_writer=None, **settings):
+    settings.setdefault("background_jobs", False)
+    provider = settings.pop("fake_provider", None)
     s = Settings(data_dir=str(tmp_path / "scribe"), transcriber="fake", note_writer="fake",
                  erp_mode=settings.pop("erp_mode", "fhir"), erp_url="http://erp/fhir", **settings)
     return TestClient(create_app(s, transcriber or FakeTranscriber(), note_writer or FakeNoteWriter(),
-                                 ErpClient(s, http=erp_http)))
+                                 ErpClient(s, http=erp_http), call_provider=provider))
 
 
 @pytest.fixture

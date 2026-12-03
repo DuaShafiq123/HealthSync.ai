@@ -73,7 +73,8 @@ def _dose_text(m) -> str:
 
 def build_bundle(*, patient: Patient, doctor: str, department: Optional[str], note: ConsultNote,
                  encounter_start: str, approved_at: str, mrn_system: str,
-                 session_id: str, today: Optional[date] = None, tz: str = "Asia/Karachi") -> dict:
+                 session_id: str, today: Optional[date] = None, tz: str = "Asia/Karachi",
+                 consent: Optional[dict] = None) -> dict:
     # Follow-up dates count from the visit's date in the hospital's own time zone, not UTC:
     # a visit at 1 am in Karachi is still "yesterday" in UTC.
     today = today or datetime.fromisoformat(approved_at).astimezone(ZoneInfo(tz)).date()
@@ -177,4 +178,31 @@ def build_bundle(*, patient: Patient, doctor: str, department: Optional[str], no
         ],
     }, sid("note"))
     entries.insert(3, comp)
+    if consent:
+        entries.append(consent_entry(consent, pat_ref, dr_ref, enc_ref, sid("consent")))
     return {"resourceType": "Bundle", "type": "transaction", "entry": entries}
+
+
+def consent_entry(c: dict, pat_ref: dict, dr_ref: dict, enc_ref: dict, ident: tuple[str, str]) -> dict:
+    """The patient's consent to recording (and, if given, follow-up calls), so the hospital record
+    shows what was agreed, when, by whom, and which version of the text they heard."""
+    purposes = ["Record the consultation; an AI drafts the note"
+                + {"cloud": " (cloud AI service)", "on-premises": " (AI on the hospital's server)"}.get(c.get("ai"), "")]
+    if c.get("follow_up_calls"):
+        purposes.append("Automated follow-up phone calls")
+    who = (f"{c.get('guardian_name')} ({c.get('guardian_relation') or 'guardian'}) for the patient"
+           if c.get("given_by") == "guardian" else "the patient")
+    return _entry({
+        "resourceType": "Consent",
+        "status": "inactive" if c.get("withdrawn_at") else "active",
+        "scope": {"coding": [{"system": "http://terminology.hl7.org/CodeSystem/consentscope", "code": "patient-privacy"}]},
+        "category": [{"coding": [{"system": "http://loinc.org", "code": "59284-0", "display": "Patient Consent"}]}],
+        "patient": pat_ref, "dateTime": c["at"], "performer": [pat_ref],
+        "sourceAttachment": {"contentType": "text/plain", "language": c.get("language", "ur"),
+                             "title": f"Scribe consent {c.get('version')} (sha256 {c.get('text_sha256', '')[:16]})"},
+        "policyRule": {"text": f"HealthSync scribe consent {c.get('version')}"},
+        "provision": {"type": "permit", "actor": [{"role": {"text": "recorded by"}, "reference": dr_ref}],
+                      "purpose": [{"display": x} for x in purposes], "data": [{"meaning": "related",
+                                                                               "reference": enc_ref}]},
+        "extension": [{"url": "urn:healthsync:consent-given-by", "valueString": who}],
+    }, ident)

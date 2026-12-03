@@ -80,11 +80,12 @@ OPEN_API = OPEN_PATHS | {"/api/me"}
 
 # what each role may do (checked in main.py)
 PERMISSIONS = {
-    "doctor": {"record", "clinical_own", "history", "stats"},
-    "staff": {"visits_basic"},
-    "admin": {"clinical_all", "history", "stats", "visits_basic", "users", "audit"},
+    "doctor": {"record", "clinical_own", "history", "stats", "calls_own"},
+    "staff": {"visits_basic", "calls_basic"},
+    "admin": {"clinical_all", "history", "stats", "visits_basic", "users", "audit", "compliance", "calls_all"},
     # no accounts yet (laptop demo, or the shared access code): everything, as before
-    "legacy": {"record", "clinical_all", "history", "stats", "visits_basic", "users", "audit", "edit_any"},
+    "legacy": {"record", "clinical_all", "history", "stats", "visits_basic", "users", "audit", "edit_any",
+               "compliance", "calls_all", "calls_basic"},
 }
 
 
@@ -168,7 +169,8 @@ class Auth:
 
     async def middleware(self, request: Request, call_next):
         p = self.principal(request)
-        if p is None and request.url.path not in OPEN_API:
+        # Twilio's call-status webhooks carry their own signature (checked in main.py)
+        if p is None and request.url.path not in OPEN_API and not request.url.path.startswith("/calls/twilio/"):
             return JSONResponse({"detail": "Please log in"}, status_code=401)
         request.state.principal = p
         return await call_next(request)

@@ -88,6 +88,19 @@
   .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--bg); font-size: 12px; }
   .pill.off { color: var(--rec); }
   .scroll { overflow-x: auto; }
+  .consentbox { margin: 16px 0; padding: 14px; background: var(--accent-soft); border-radius: 8px; font-size: 14px; }
+  .consentbox .text { background: #fff; border-radius: 6px; padding: 10px 12px; margin: 8px 0 10px; font-size: 14px; }
+  .consentbox .text.urdu { font-size: 15px; }
+  .consentbox label.tick { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 14px; margin: 6px 0; }
+  .consentbox label.tick input { width: auto; margin-top: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; padding: 4px 12px; font-size: 13px; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .pill.att { background: var(--warn-bg); color: var(--warn); }
+  .pill.good { background: var(--accent-soft); color: var(--accent); }
+  .kv { display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; font-size: 14px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .callbox { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -98,8 +111,11 @@
   <aside class="card" id="aside">
     <div class="nav hidden" id="adminNav">
       <button data-view="visits">Consultations</button>
-      <button data-view="usersCard">Users</button>
-      <button data-view="auditCard">Audit log</button>
+      <button data-view="callsCard" data-need="calls">Follow-up calls</button>
+      <button data-view="voiceCard" data-need="record">My voice sample</button>
+      <button data-view="usersCard" data-need="users">Users</button>
+      <button data-view="auditCard" data-need="audit">Audit log</button>
+      <button data-view="complianceCard" data-need="compliance">Compliance</button>
     </div>
     <h2>Recent consultations</h2>
     <button id="newBtn" style="width:100%;margin-bottom:10px">+ New consultation</button>
@@ -145,9 +161,22 @@
         <div><label for="dept">Department</label><input id="dept" placeholder="e.g. Medicine OPD"></div>
       </div>
       <div class="history hidden" id="history"><h4>Previous visits</h4><div id="historyList"></div></div>
-      <label class="consent"><input type="checkbox" id="consent">
-        <span>The patient and I agree to record this consultation to write the medical note.
-          <span class="urdu" style="display:block">مریض نے اس گفتگو کی ریکارڈنگ کی اجازت دی ہے۔</span></span></label>
+      <div class="consentbox" id="consentBox">
+        <div class="actions" style="margin:0;justify-content:space-between">
+          <b>Read this to the patient</b>
+          <span class="seg"><button type="button" data-lang="ur" class="on">اردو</button><button type="button" data-lang="en">English</button></span>
+        </div>
+        <div class="text urdu" id="consentText"></div>
+        <div class="text urdu hidden" id="consentCallsText"></div>
+        <label class="tick"><input type="checkbox" id="consent"><span>The patient agrees to the recording and the AI-written note</span></label>
+        <label class="tick"><input type="checkbox" id="consentDoctor"><span>I agree to the recording</span></label>
+        <label class="tick hidden" id="consentCallsRow"><input type="checkbox" id="consentCalls"><span>The patient agrees to automated follow-up calls</span></label>
+        <div class="row" style="margin-top:4px">
+          <div><label for="consentBy">Consent given by</label><select id="consentBy"><option value="patient">The patient</option><option value="guardian">A guardian or relative</option></select></div>
+          <div class="guardian hidden"><label for="gName">Their name</label><input id="gName" autocomplete="off"></div>
+          <div class="guardian hidden"><label for="gRel">Relation</label><input id="gRel" placeholder="e.g. mother, husband" autocomplete="off"></div>
+        </div>
+      </div>
       <div class="actions">
         <button class="primary" id="startBtn">Start recording</button>
         <label style="margin:0;cursor:pointer;color:var(--muted);font-size:13px">or upload a recording
@@ -210,9 +239,13 @@
           <button class="primary" id="approveBtn">Approve and send to hospital system</button>
           <span id="saveMsg"></span>
         </div>
-        <details><summary>Transcript</summary><div id="dialogue"></div></details>
+        <details><summary>Transcript</summary><div class="hint" id="speakerInfo"></div><div id="dialogue"></div></details>
       </div>
       <div id="sentBox" class="hidden"><p class="ok" id="sentMsg"></p><button id="printBtn">Print patient summary</button></div>
+      <div class="callbox hidden" id="visitCalls"><h3 style="margin-top:0">Follow-up calls</h3><div id="visitCallList"></div></div>
+      <div class="actions hidden" id="withdrawRow" style="border-top:1px solid var(--line);padding-top:12px">
+        <button class="small" id="withdrawBtn">Patient withdrew consent</button><span class="hint" id="withdrawMsg"></span>
+      </div>
     </div>
     <!-- staff: visits without clinical content -->
     <div class="card hidden" id="staffCard">
@@ -221,6 +254,34 @@
       <div class="hint">Clinical notes are visible only to the doctor who saw the patient.</div>
       <div class="scroll"><table class="grid"><thead><tr><th>When</th><th>Patient</th><th>MR</th><th>Phone</th><th>Doctor</th><th>Status</th><th>Follow-up due</th></tr></thead>
         <tbody id="staffRows"></tbody></table></div>
+      <div class="hidden" id="staffCalls"><h3>Follow-up calls that need someone</h3><div id="staffCallList"></div></div>
+    </div>
+
+    <!-- follow-up calls -->
+    <div class="card hidden" id="callsCard">
+      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Follow-up calls</h2>
+        <span><label class="tick" style="display:inline-flex;gap:6px;margin:0 10px 0 0;color:var(--ink)"><input type="checkbox" id="callsAttention" style="width:auto"> Only those needing attention</label>
+        <button class="small" id="callsRefresh">Refresh</button></span></div>
+      <div class="hint" id="callsHint"></div>
+      <div id="callList"></div>
+    </div>
+
+    <!-- doctor's voice sample -->
+    <div class="card hidden" id="voiceCard">
+      <h2>My voice sample</h2>
+      <p class="hint" style="font-size:14px">Read the text below aloud once (about 20 seconds). From then on the scribe recognises your voice
+        and labels your lines "Doctor" in the transcript, instead of guessing from the words. Only a voiceprint (a list of numbers,
+        encrypted) is kept, not the recording. You can delete it at any time.</p>
+      <p class="urdu" style="background:var(--bg);padding:10px 14px;border-radius:8px">میں ڈاکٹر ہوں اور یہ میری آواز کا نمونہ ہے۔ ہم روزانہ صبح نو بجے سے دوپہر دو بجے تک مریض دیکھتے ہیں۔ براہ کرم اپنی پرانی رپورٹیں اور دوائیں ساتھ لائیں۔ پانی زیادہ پئیں اور آرام کریں۔</p>
+      <div class="actions"><button class="primary" id="voiceRec">Record my voice sample</button>
+        <button class="small hidden" id="voiceDel">Delete my voiceprint</button><span id="voiceMsg"></span></div>
+    </div>
+
+    <!-- admin: compliance -->
+    <div class="card hidden" id="complianceCard">
+      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Compliance</h2>
+        <span><button class="small" id="purgeBtn">Apply retention now</button> <span id="purgeMsg"></span></span></div>
+      <div class="kv" id="complianceKv"></div>
     </div>
 
     <!-- admin: accounts -->
@@ -264,7 +325,7 @@ async function api(path, opts = {}) {
   return body;
 }
 
-const CARDS = ["loginCard", "startCard", "recCard", "noteCard", "staffCard", "usersCard", "auditCard"];
+const CARDS = ["loginCard", "startCard", "recCard", "noteCard", "staffCard", "usersCard", "auditCard", "callsCard", "voiceCard", "complianceCard"];
 function show(card) {
   for (const c of CARDS) $(c).classList.toggle("hidden", c !== card);
   document.querySelectorAll("#adminNav button").forEach(b => b.classList.toggle("on",
@@ -299,8 +360,30 @@ function sessionBody() {
   const age = $("pAge").value;
   return { patient: { name: $("pName").value.trim(), mrn: $("pMrn").value.trim(),
                       age: age === "" ? null : Number(age), sex: orNull($("pSex").value), phone: orNull($("pPhone").value.trim()) },
-           doctor: $("doctor").value.trim(), department: orNull($("dept").value.trim()), consent: $("consent").checked };
+           doctor: $("doctor").value.trim(), department: orNull($("dept").value.trim()),
+           consent: { recording: $("consent").checked, doctor_agreed: $("consentDoctor").checked,
+                      follow_up_calls: !$("consentCallsRow").classList.contains("hidden") && $("consentCalls").checked,
+                      given_by: $("consentBy").value, guardian_name: orNull($("gName").value.trim()),
+                      guardian_relation: orNull($("gRel").value.trim()), language: consentLang } };
 }
+
+// ---------------- consent: what the doctor reads out, in Urdu or English ----------------
+let consentLang = "ur", consentTexts = null;
+async function loadConsentText() {
+  consentTexts = await api("/api/consent-text").catch(() => null);
+  showConsentText();
+}
+function showConsentText() {
+  if (!consentTexts) return;
+  const t = consentTexts[consentLang], urdu = consentLang === "ur";
+  $("consentText").textContent = t.recording; $("consentCallsText").textContent = t.calls;
+  for (const id of ["consentText", "consentCallsText"]) { $(id).classList.toggle("urdu", urdu); $(id).dir = urdu ? "rtl" : "ltr"; }
+  $("consentCallsRow").classList.toggle("hidden", !consentTexts.calls_enabled);
+  $("consentCallsText").classList.toggle("hidden", !consentTexts.calls_enabled);
+  document.querySelectorAll("#consentBox .seg button").forEach(b => b.classList.toggle("on", b.dataset.lang === consentLang));
+}
+document.querySelectorAll("#consentBox .seg button").forEach(b => b.onclick = () => { consentLang = b.dataset.lang; showConsentText(); });
+$("consentBy").onchange = () => document.querySelectorAll(".guardian").forEach(x => x.classList.toggle("hidden", $("consentBy").value !== "guardian"));
 
 // Check the form BEFORE asking for the microphone, and use the values from that moment,
 // so a change during the permission prompt cannot start a different visit.
@@ -308,7 +391,8 @@ function validForm() {
   $("startErr").textContent = "";
   const b = sessionBody();
   if (!b.patient.name || !b.patient.mrn || !b.doctor) throw new Error("Enter the patient name, MR number and doctor");
-  if (!b.consent) throw new Error("Tick the consent box first");
+  if (!b.consent.recording || !b.consent.doctor_agreed) throw new Error("Tick both consent boxes first");
+  if (b.consent.given_by === "guardian" && !b.consent.guardian_name) throw new Error("Enter the name of the guardian who gave consent");
   return b;
 }
 
@@ -396,6 +480,12 @@ function fill(n) {
   const u = $("uncertain"); u.classList.toggle("hidden", !n.uncertain.length);
   u.querySelector("ul").replaceChildren(...n.uncertain.map(t => Object.assign(document.createElement("li"), { textContent: t })));
   renderQuestions(n.questions || []);
+  const sp = current?.speakers;
+  $("speakerInfo").textContent = !sp ? "Speakers worked out by the AI from the words."
+    : sp.method !== "voice" ? "Telling voices apart did not work for this recording; the AI worked out the speakers from the words."
+    : sp.doctor_found ? `Speakers told apart by voice (${sp.speakers}); your voice recognised (match ${sp.doctor_match}).`
+    : `Speakers told apart by voice (${sp.speakers}); the AI decided which voice is the doctor.`
+      + (sp.doctor_match != null ? ` Your voice sample did not match well (${sp.doctor_match}).` : " Record a voice sample to have your lines labelled for certain.");
   $("dialogue").replaceChildren(...n.dialogue.map(t => {
     const p = document.createElement("p"); p.className = "turn";
     const b = document.createElement("b"); b.textContent = t.speaker === "doctor" ? "Doctor: " : t.speaker === "patient" ? "Patient: " : "Other: ";
@@ -570,8 +660,30 @@ function render(s) {
   $("editor").classList.toggle("hidden", !editable);
   $("sentBox").classList.toggle("hidden", s.status !== "sent");
   if (s.status === "sent") $("sentMsg").textContent = `Sent to the hospital system (${s.erp_reference}).`;
+  $("withdrawRow").classList.toggle("hidden", !["review", "send_failed", "sent", "failed", "waiting_for_audio"].includes(s.status)
+    || !(me?.role === "doctor" || can("edit_any") || can("compliance")));
+  $("withdrawBtn").textContent = "Patient withdrew consent"; withdrawArmed = false;
+  if (s.status === "withdrawn") $("noteErr").textContent = "Consent withdrawn: the recording, transcript and note were deleted."
+    + (s.error ? " " + s.error : "");
+  loadVisitCalls(s);
   if (editable && s.note && !$("editor").dataset.filled) { fill(s.note); $("editor").dataset.filled = "1"; }
   lockForReadOnly();
+}
+
+let withdrawArmed = false;
+$("withdrawBtn").onclick = async () => {
+  if (!withdrawArmed) { withdrawArmed = true; $("withdrawBtn").textContent = "Press again to delete this visit's recording, transcript and note"; return; }
+  try { render(await api(`/api/sessions/${current.id}/withdraw`, { method: "POST" })); loadRecent(); }
+  catch (e) { $("withdrawMsg").textContent = e.message; }
+};
+
+async function loadVisitCalls(s) {
+  const box = $("visitCalls");
+  if (s.status !== "sent" && s.status !== "withdrawn") { box.classList.add("hidden"); return; }
+  const list = await api(`/api/sessions/${s.id}/calls`).catch(() => []);
+  if (viewing !== s.id) return;
+  box.classList.toggle("hidden", !list.length);
+  $("visitCallList").replaceChildren(callTable(list, true));
 }
 
 function watch() {
@@ -597,7 +709,7 @@ async function openSession(id) {
 async function loadRecent() {
   const items = await api("/api/sessions?limit=30").catch(() => []);
   const label = { waiting_for_audio: "not recorded", transcribing: "listening", drafting: "writing", review: "needs review",
-                  sending: "sending", sent: "sent", send_failed: "not sent", failed: "failed" };
+                  sending: "sending", sent: "sent", send_failed: "not sent", failed: "failed", withdrawn: "consent withdrawn" };
   $("recent").replaceChildren(...items.map(s => {
     const li = document.createElement("li"); li.textContent = s.patient.name;
     const sm = document.createElement("small");
@@ -607,7 +719,9 @@ async function loadRecent() {
 }
 
 $("newBtn").onclick = () => { clearInterval(poll); current = null;
-  for (const id of ["pName", "pMrn", "pAge", "pPhone"]) $(id).value = ""; $("pSex").value = ""; $("consent").checked = false;
+  for (const id of ["pName", "pMrn", "pAge", "pPhone", "gName", "gRel"]) $(id).value = ""; $("pSex").value = "";
+  for (const id of ["consent", "consentDoctor", "consentCalls"]) $(id).checked = false;
+  $("consentBy").value = "patient"; $("consentBy").onchange();
   $("history").classList.add("hidden"); viewing = null; show("startCard"); };
 // ---------------- previous visits for this MR number ----------------
 function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
@@ -651,7 +765,10 @@ async function boot() {
   else $("whoName").textContent = me.mode === "code" ? "Shared access code" : "";
   const staffOnly = me.role === "staff";
   $("aside").classList.toggle("hidden", staffOnly);
-  $("adminNav").classList.toggle("hidden", !can("users"));
+  const navOn = b => { const n = b.dataset.need; return !n || (n === "calls" ? (can("calls_all") || can("calls_own")) : can(n)); };
+  document.querySelectorAll("#adminNav button").forEach(b => b.classList.toggle("hidden", !navOn(b)));
+  $("adminNav").classList.toggle("hidden", !(can("users") || me.role === "doctor"));
+  if (can("record")) loadConsentText();
   $("newBtn").classList.toggle("hidden", !can("record"));
   $("quality").classList.toggle("hidden", !can("stats"));
   if (me.role === "doctor") { $("doctor").value = me.user.name; $("doctor").readOnly = true; }
@@ -677,7 +794,8 @@ document.querySelectorAll("#adminNav button").forEach(b => b.onclick = () => {
     if (can("record")) show(current ? "noteCard" : "startCard");
     else { show("staffCard"); loadStaff(); }        // admin: every visit; click one to read its note
   }
-  else { show(v); v === "usersCard" ? loadUsers() : loadAudit(); }
+  else { show(v); ({ usersCard: loadUsers, auditCard: loadAudit, callsCard: loadCalls, voiceCard: loadVoice,
+                     complianceCard: loadCompliance })[v](); }
 });
 
 // admins read notes but do not edit or approve them (only the visit's doctor does)
@@ -701,7 +819,120 @@ async function loadStaff() {
     cell(tr, v.doctor); cell(tr, label[v.status] || v.status); cell(tr, v.follow_up_due || "");
     if (can("clinical_all")) { tr.style.cursor = "pointer"; tr.onclick = () => openSession(v.id); }
     return tr; }));
+  if (me?.role === "staff") {
+    const calls = await api("/api/calls?attention=true").catch(() => []);
+    $("staffCalls").classList.toggle("hidden", !calls.length);
+    $("staffCallList").replaceChildren(callTable(calls, false));
+  }
 }
+
+// ---------------- follow-up calls ----------------
+const CALL_STATUS = { scheduled: "scheduled", calling: "calling now", completed: "done", no_answer: "no answer",
+                      failed: "could not call", cancelled: "cancelled" };
+function callTable(list, inVisit) {
+  if (!list.length) return el("p", "No calls.", "hint");
+  const wrap = el("div", null, "scroll"), t = el("table", null, "grid");
+  const head = el("tr");
+  for (const h of inVisit ? ["Type", "When", "Status", "Result", "Needs", ""] : ["Patient", "Phone", "Type", "Status", "Doctor", "Needs", ""])
+    head.append(el("th", h));
+  const thead = el("thead"); thead.append(head); t.append(thead);
+  const body = el("tbody");
+  for (const c of list) {
+    const tr = el("tr");
+    const kind = c.kind === "wellbeing" ? "How are you?" : `Reminder for ${c.appointment_date || "follow-up"}`;
+    if (inVisit) { cell(tr, kind); cell(tr, when(c.ended_at || c.due_at)); }
+    else { cell(tr, c.patient_name || "(removed)"); cell(tr, c.phone || ""); cell(tr, kind); }
+    const st = cell(tr, ""); st.append(el("span", CALL_STATUS[c.status] || c.status, "pill" + (c.status === "completed" ? " good" : "")));
+    if (!inVisit) { const sm = el("small", c.status === "scheduled" ? ` ${when(c.due_at)}` : ""); st.append(sm); }
+    if (inVisit) cell(tr, c.outcome?.summary || c.error || "");
+    else cell(tr, c.doctor || "");
+    const need = cell(tr, "");
+    if (c.needs_attention && !c.resolved_at) need.append(el("span", c.attention_reason || c.action || "Needs attention", "pill att"));
+    else if (c.resolved_at) need.append(el("small", "handled"));
+    const act = cell(tr, "");
+    const btn = (label, path) => { const b = el("button", label, "small"); b.onclick = async () => {
+      b.disabled = true; try { await api(`/api/calls/${c.id}/${path}`, { method: "POST" }); } catch (e) { b.textContent = e.message; return; }
+      inVisit ? loadVisitCalls(current) : (me.role === "staff" ? loadStaff() : loadCalls()); }; return b; };
+    if (["scheduled", "no_answer", "failed"].includes(c.status)) act.append(btn("Call now", "call-now"), " ");
+    if (c.status === "scheduled") act.append(btn("Cancel", "cancel"), " ");
+    if (c.needs_attention && !c.resolved_at) act.append(btn("Mark handled", "resolve"));
+    body.append(tr);
+    if (c.transcript?.length) {
+      const tr2 = el("tr"), td = el("td"); td.colSpan = 7;
+      const d = el("details"); d.append(el("summary", "What was said"));
+      for (const x of c.transcript) { const p = el("p", null, "turn"); p.append(el("b", x.role === "agent" ? "Assistant: " : "Patient: "), x.text); d.append(p); }
+      td.append(d); tr2.append(td); body.append(tr2);
+    }
+  }
+  t.append(body); wrap.append(t); return wrap;
+}
+async function loadCalls() {
+  const list = await api(`/api/calls?limit=300${$("callsAttention").checked ? "&attention=true" : ""}`).catch(e => { $("callsHint").textContent = e.message; return []; });
+  $("callsHint").textContent = me.role === "doctor" ? "Calls to your patients." : "Calls to all patients. Opening them is logged.";
+  $("callList").replaceChildren(callTable(list, false));
+}
+$("callsRefresh").onclick = loadCalls; $("callsAttention").onchange = loadCalls;
+
+// ---------------- doctor's voice sample ----------------
+const voiceQ = () => me?.user ? "" : `?doctor=${encodeURIComponent($("doctor").value.trim())}`;
+async function loadVoice() {
+  if (!me?.user && !$("doctor").value.trim()) {       // before accounts: whose voice is known by the name
+    $("voiceMsg").className = "err"; $("voiceMsg").textContent = "Type your name in the Doctor box on New consultation first.";
+    $("voiceRec").disabled = true; $("voiceDel").classList.add("hidden"); return;
+  }
+  const v = await api(`/api/voiceprint${voiceQ()}`).catch(e => ({ error: e.message }));
+  $("voiceMsg").className = v.error ? "err" : "ok";
+  $("voiceMsg").textContent = v.error || (v.speaker_separation !== "on" ? "Speaker separation is switched off on this scribe."
+    : v.enrolled ? `Voice sample saved ${when(v.created_at)}.` : "No voice sample yet.");
+  $("voiceDel").classList.toggle("hidden", !v.enrolled);
+  $("voiceRec").disabled = v.speaker_separation !== "on";
+}
+let voiceRec = null;
+$("voiceRec").onclick = async () => {
+  if (voiceRec) { voiceRec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const parts = [];
+    voiceRec = new MediaRecorder(stream);
+    voiceRec.ondataavailable = e => e.data.size && parts.push(e.data);
+    voiceRec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop()); voiceRec = null; $("voiceRec").textContent = "Record my voice sample";
+      const fd = new FormData(); fd.append("audio", new Blob(parts, { type: "audio/webm" }), "voice.webm");
+      $("voiceMsg").className = ""; $("voiceMsg").textContent = "Saving…";
+      try { await api(`/api/voiceprint${voiceQ()}`, { method: "POST", body: fd }); } catch (e) { $("voiceMsg").className = "err"; $("voiceMsg").textContent = e.message; return; }
+      loadVoice();
+    };
+    voiceRec.start(); $("voiceRec").textContent = "Stop and save";
+    $("voiceMsg").className = ""; $("voiceMsg").textContent = "Recording: read the text above, then press Stop.";
+  } catch (e) { $("voiceMsg").className = "err"; $("voiceMsg").textContent = e.name === "NotAllowedError" ? "Microphone permission was refused" : e.message; }
+};
+$("voiceDel").onclick = async () => { await api(`/api/voiceprint${voiceQ()}`, { method: "DELETE" }).catch(() => {}); loadVoice(); };
+
+// ---------------- compliance (admin) ----------------
+async function loadCompliance() {
+  const c = await api("/api/compliance").catch(e => ({ error: e.message }));
+  const kv = $("complianceKv"); kv.replaceChildren();
+  if (c.error) { kv.append(el("div", c.error, "err")); return; }
+  const row = (k, v, bad) => { kv.append(el("div", k)); kv.append(el("div", v, bad ? "err" : "")); };
+  row("Patient data in the database", `encrypted (${c.encryption.algorithm}), key from ${c.encryption.key_source}`);
+  if (c.encryption.warning) row("", c.encryption.warning, true);
+  row("Recordings", c.keep_audio ? "kept after transcription (SCRIBE_KEEP_AUDIO)" : "deleted as soon as they are transcribed", c.keep_audio);
+  row("Note AI", { cloud: "cloud (Anthropic): a data processing agreement is needed", "on-premises": "on the hospital's own server", demo: "demo (no AI)" }[c.note_ai]);
+  row("Retention", c.retention.days ? `patient data removed ${c.retention.days} days after the note is sent` : "off: data is kept", !c.retention.days);
+  row("Last retention run", c.retention.last_run ? `${when(c.retention.last_run)}: ${c.retention.last_purged} visit(s)` : "not yet");
+  row("Visits cleared so far", String(c.retention.purged_total));
+  row("Notes still waiting for the doctor", String(c.retention.notes_waiting_for_doctor) + " (never removed automatically)");
+  row("Consent text in use", c.consent.version);
+  row("Consents withdrawn", String(c.consent.withdrawn));
+  row("Visits without a consent record", String(c.consent.visits_without_record) + (c.consent.visits_without_record ? " (recorded before consent records existed)" : ""));
+  row("Logins", { users: "personal accounts", code: "one shared code (switch to accounts)", open: "OPEN: anyone on the network" }[c.auth_mode], c.auth_mode !== "users");
+  row("Audit log", c.audit.ok ? `intact (${c.audit.rows} entries)` : `BROKEN at entry ${c.audit.broken_at}`, !c.audit.ok);
+}
+$("purgeBtn").onclick = async () => {
+  try { const r = await api("/api/compliance/purge", { method: "POST" }); $("purgeMsg").className = "ok"; $("purgeMsg").textContent = `${r.purged} visit(s) cleared`; }
+  catch (e) { $("purgeMsg").className = "err"; $("purgeMsg").textContent = e.message; }
+  loadCompliance();
+};
 $("staffRefresh").onclick = loadStaff;
 
 async function loadUsers() {

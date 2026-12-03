@@ -15,6 +15,7 @@ Run:  uvicorn app.main:app --port 8090   (see README for Docker)
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import os
 import threading
@@ -22,11 +23,14 @@ from datetime import datetime, timedelta
 from typing import Optional
 from zoneinfo import ZoneInfo
 
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 
 from .auth import COOKIE, MAX_AGE, PERMISSIONS, USER_COOKIE, Auth, Principal
+from . import consent as consent_text
+from .calls import (CallProvider, Calls, CallStore, LiveBridge, basic_view, full_view, twilio_signature_ok)
 from .config import Settings, get_settings
+from .crypto import load_cipher
 from .erp import ErpClient, ErpError
 from .edits import compare
 from .fhir import build_bundle
@@ -48,9 +52,11 @@ MAX_DICTATION_MB = 10          # one spoken answer, not a consultation
 
 
 def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transcriber] = None,
-               note_writer: Optional[NoteWriter] = None, erp: Optional[ErpClient] = None) -> FastAPI:
+               note_writer: Optional[NoteWriter] = None, erp: Optional[ErpClient] = None,
+               call_provider: Optional[CallProvider] = None) -> FastAPI:
     settings = settings or get_settings()
-    store = Store(settings.data_dir)
+    os.makedirs(settings.data_dir, exist_ok=True)
+    store = Store(settings.data_dir, load_cipher(settings.data_dir, settings.data_key))
     erp = erp or ErpClient(settings)
     app = FastAPI(title="HealthSync Consultation Scribe")
     users = UserStore(store._db, store._lock)
@@ -103,6 +109,9 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         audit(request, action, sid)
         return s
 
+    # other modules (follow-up calls) react to these events
+    hooks = {"withdrawn": lambda sid: None, "purged": lambda sid: None, "sent": lambda sid: None}
+
     # The speech model is big: load it once, on first use, not at start-up.
     lazy: dict = {"transcriber": transcriber, "note_writer": note_writer}
     lock = threading.Lock()
@@ -133,6 +142,10 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
             raise HTTPException(404, "No such consultation")
         return s
 
+    def voice_owner(doctor_id: Optional[str], doctor: str) -> str:
+        """Whose voiceprint: the doctor's account, or (before accounts) the doctor's name."""
+        return f"user:{doctor_id}" if doctor_id else "name:" + " ".join(doctor.lower().split())
+
     def context_for(s: SessionView) -> str:
         """What the AI may know about the visit besides the transcript. No name, MRN or phone."""
         return (f"department: {s.department or 'general OPD'}; "
@@ -148,10 +161,13 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         try:
             transcript, conf = row["transcript"], row["transcript_confidence"]
             if transcript is None:
-                t = get("transcriber").transcribe(row["audio_path"])
+                vp = store.voiceprint(voice_owner(row["doctor_id"], row["doctor"]))
+                # older transcribers take only the path: pass a voiceprint only when there is one
+                t = (get("transcriber").transcribe(row["audio_path"], doctor_print=vp[0]) if vp
+                     else get("transcriber").transcribe(row["audio_path"]))
                 transcript, conf = t.text, t.confidence
                 if not store.transition(sid, ("transcribing",), transcript=transcript,
-                                        transcript_confidence=conf):
+                                        transcript_confidence=conf, speakers=getattr(t, "speakers", None)):
                     return                               # someone else changed this visit meanwhile
                 if not settings.keep_audio and row["audio_path"] and os.path.exists(row["audio_path"]):
                     os.remove(row["audio_path"])
@@ -232,13 +248,266 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
     @app.post("/api/sessions", status_code=201)
     def create_session(body: SessionCreate, request: Request) -> SessionView:
         p = need(request, "record")
-        if not body.consent:
-            raise HTTPException(400, "Recording needs the consent of the patient and the doctor")
+        if msg := consent_text.problems(body.consent):
+            raise HTTPException(400, msg)
         # a logged-in doctor always records as themselves
         doctor = p.name if p.role == "doctor" else body.doctor.strip()
-        sid = store.create(body.patient, doctor, body.department, doctor_id=p.id)
-        audit(request, "create_visit", sid, "consent confirmed")
+        rec = consent_text.record(settings, body.consent, p.id, p.name if p.user else doctor)
+        sid = store.create(body.patient, doctor, body.department, doctor_id=p.id, consent=rec)
+        audit(request, "create_visit", sid, f"consent {rec['version']} ({rec['language']}) by {rec['given_by']}"
+                                            f"{', follow-up calls' if rec['follow_up_calls'] else ''}")
         return store.get(sid)
+
+    @app.get("/api/consent-text")
+    def get_consent_text(request: Request) -> dict:
+        """What the doctor reads to the patient before recording, for this hospital's set-up."""
+        need(request, "record")
+        return consent_text.texts(settings)
+
+    @app.post("/api/sessions/{sid}/withdraw")
+    def withdraw(sid: str, request: Request) -> SessionView:
+        """The patient takes back their consent: the recording, transcript and note are deleted here
+        and any follow-up calls cancelled. A note already sent stays in the hospital record, where the
+        hospital's own process applies; the answer says so."""
+        p = who(request)
+        s = must_get(sid)
+        if not (may_edit(p, s) or p.can("compliance")):
+            audit(request, "denied", sid, "withdraw_consent")
+            raise HTTPException(403, "Only the visit's doctor or an admin can record a withdrawal")
+        if s.status in ("transcribing", "drafting", "sending"):
+            raise HTTPException(409, "Wait until the current step finishes, then withdraw")
+        if s.status == "withdrawn":
+            return s
+        was_sent = s.status == "sent"
+        c = dict(s.consent or {})
+        c["withdrawn_at"] = now_iso()
+        store.wipe(sid, status="withdrawn")
+        store.update(sid, consent=c, error=("The note had already been sent to the hospital record "
+                                            f"({s.erp_reference}); ask medical records to restrict it." if was_sent
+                                            else None))
+        hooks["withdrawn"](sid)
+        audit(request, "withdraw_consent", sid, "after sending" if was_sent else "")
+        return store.get(sid)
+
+    # ---------------- retention ----------------
+    retention = {"last_run": None, "last_purged": 0}
+
+    def run_retention() -> int:
+        if settings.retention_days <= 0:
+            return 0
+        cutoff = (datetime.now(ZoneInfo("UTC")) - timedelta(days=settings.retention_days)).isoformat(timespec="seconds")
+        ids = store.due_for_purge(cutoff)
+        for sid in ids:
+            store.wipe(sid, purged=True)
+            hooks["purged"](sid)
+        calls_purged = call_store.purge_before(cutoff)
+        retention.update(last_run=now_iso(), last_purged=len(ids), calls_purged=calls_purged)
+        if ids:
+            users.audit("retention_purge", None, username="system", role="system",
+                        detail=f"{len(ids)} visit(s) older than {settings.retention_days} days")
+        return len(ids)
+
+    def retention_loop():
+        import time
+        while True:
+            try:
+                run_retention()
+            except Exception:
+                log.exception("retention run failed")
+            time.sleep(6 * 3600)
+
+
+    @app.get("/api/compliance")
+    def compliance(request: Request) -> dict:
+        need(request, "compliance")
+        rows = store.rows()
+        waiting = [r for r in rows if r["status"] in ("review", "send_failed") and not r["purged_at"]]
+        return {
+            "encryption": {"on": True, "algorithm": "AES-256-GCM", "key_source": store.cipher.source,
+                           "warning": None if store.cipher.source == "environment" else
+                           "The data key is a file next to the database. Set SCRIBE_DATA_KEY on a hospital server."},
+            "retention": {"days": settings.retention_days, **retention,
+                          "purged_total": sum(1 for r in rows if r["purged_at"]),
+                          "notes_waiting_for_doctor": len(waiting)},
+            "consent": {"version": consent_text.VERSION,
+                        "withdrawn": sum(1 for r in rows if r["status"] == "withdrawn"),
+                        "visits_without_record": sum(1 for r in rows if not r["consent"] and not r["purged_at"])},
+            "note_ai": consent_text.ai_location(settings), "keep_audio": settings.keep_audio,
+            "auth_mode": auth.mode(), "audit": users.verify(),
+        }
+
+    @app.post("/api/compliance/purge")
+    def purge_now(request: Request) -> dict:
+        need(request, "compliance")
+        n = run_retention()
+        audit(request, "retention_run", detail=f"{n} purged")
+        return {"purged": n}
+
+    # ---------------- follow-up calls ----------------
+    def call_event(action: str, call: dict) -> None:
+        users.audit(action, None, username="system", role="system", session_id=call["session_id"],
+                    detail=f"{call['kind']} call {call['id']}: {call['status']}"
+                           + (", needs attention" if call["needs_attention"] else ""))
+
+    call_store = CallStore(store._db, store._lock, store.cipher)
+    calls = Calls(settings, call_store, call_provider, on_event=call_event)
+    live_calls: set = set()                  # calls whose audio is being bridged right now
+    app.state.calls, app.state.call_store = calls, call_store
+
+    def schedule_calls(sid: str) -> None:
+        s = store.get(sid)
+        if s and s.approved_at:
+            calls.schedule(s, s.approved_at)
+
+    hooks["sent"] = schedule_calls
+    hooks["withdrawn"] = lambda sid: call_store.cancel_for_session(sid, "consent withdrawn")
+
+    def call_loop():
+        import time
+        while True:
+            try:
+                calls.tick()
+            except Exception:
+                log.exception("call scheduler failed")
+            time.sleep(60)
+
+    if settings.background_jobs and settings.call_provider != "off":
+        threading.Thread(target=call_loop, daemon=True, name="calls").start()
+
+    def call_visible(p: Principal, c: dict) -> Optional[dict]:
+        if p.can("calls_all") or (p.can("calls_own") and c["doctor_id"] == p.id):
+            return full_view(c)
+        if p.can("calls_basic"):
+            return basic_view(c)
+        return None
+
+    def must_call(request: Request, cid: str) -> tuple[Principal, dict]:
+        p = who(request)
+        c = call_store.get(cid)
+        if c is None or call_visible(p, c) is None:
+            raise HTTPException(404, "No such call")
+        return p, c
+
+    @app.get("/api/calls")
+    def list_calls(request: Request, attention: bool = False, limit: int = 200) -> list[dict]:
+        p = who(request)
+        limit = min(max(limit, 1), 1000)
+        if p.can("calls_all") or p.can("calls_basic"):
+            rows = call_store.list(attention=attention, limit=limit)
+        elif p.can("calls_own"):
+            rows = call_store.list(doctor_id=p.id, attention=attention, limit=limit)
+        else:
+            raise HTTPException(403, "Your role does not allow this")
+        audit(request, "list_calls")
+        return [call_visible(p, c) for c in rows]
+
+    @app.get("/api/sessions/{sid}/calls")
+    def visit_calls(sid: str, request: Request) -> list[dict]:
+        readable(request, sid, "view_calls")
+        return [full_view(c) for c in call_store.list(session_id=sid)]
+
+    @app.post("/api/calls/{cid}/call-now")
+    def call_now(cid: str, request: Request) -> dict:
+        p, c = must_call(request, cid)
+        if not (p.can("calls_all") or p.can("calls_basic") or p.can("calls_own")):
+            raise HTTPException(403, "Your role does not allow this")
+        if calls.provider is None:
+            raise HTTPException(409, "Follow-up calls are switched off (SCRIBE_CALLS)")
+        if not calls.call_now(cid):
+            raise HTTPException(409, f"This call cannot be placed now (status: {c['status']})")
+        audit(request, "call_now", c["session_id"], cid)
+        calls.tick()
+        return call_visible(p, call_store.get(cid))
+
+    @app.post("/api/calls/{cid}/cancel")
+    def cancel_call(cid: str, request: Request) -> dict:
+        p, c = must_call(request, cid)
+        if not call_store.update(cid, ("scheduled",), status="cancelled", error=f"cancelled by {p.name}"):
+            raise HTTPException(409, f"Only a scheduled call can be cancelled (status: {c['status']})")
+        audit(request, "call_cancel", c["session_id"], cid)
+        return call_visible(p, call_store.get(cid))
+
+    @app.post("/api/calls/{cid}/resolve")
+    def resolve_call(cid: str, request: Request) -> dict:
+        """Someone at the hospital has acted on a call that needed attention."""
+        p, c = must_call(request, cid)
+        if not c["needs_attention"]:
+            raise HTTPException(409, "This call does not need attention")
+        call_store.update(cid, resolved_at=now_iso(), resolved_by=p.name)
+        audit(request, "call_resolved", c["session_id"], cid)
+        return call_visible(p, call_store.get(cid))
+
+    @app.post("/calls/twilio/status/{cid}")
+    async def twilio_status(cid: str, request: Request):
+        form = {k: str(v) for k, v in (await request.form()).items()}
+        url = settings.public_url.rstrip("/") + request.url.path
+        if not twilio_signature_ok(settings.twilio_token, url, form, request.headers.get("x-twilio-signature", "")):
+            raise HTTPException(403, "Bad signature")
+        status = form.get("CallStatus", "")
+        if status in ("no-answer", "busy", "failed", "canceled"):
+            calls.finish(cid, None, [], status="no_answer" if status in ("no-answer", "busy") else "failed")
+        elif status == "completed" and cid not in live_calls:
+            c = call_store.get(cid)
+            if c and c["status"] == "calling":          # answered, but the audio never connected
+                calls.finish(cid, None, [])
+        return JSONResponse({"ok": True})
+
+    @app.websocket("/calls/stream")
+    async def call_stream(ws: WebSocket):
+        """Twilio media stream for one call, bridged to the OpenAI Live voice API."""
+        import json as _json
+
+        import websockets
+        await ws.accept()
+        start = None
+        try:
+            while start is None:
+                m = _json.loads(await ws.receive_text())
+                if m.get("event") == "start":
+                    start = m
+        except WebSocketDisconnect:
+            return
+        params = (start.get("start") or {}).get("customParameters") or {}
+        cid = params.get("callId", "")
+        c = call_store.get(cid) if calls.stream_token_ok(cid, params.get("token", "")) else None
+        if c is None or c["status"] != "calling":
+            await ws.close(code=1008)
+            return
+        live_calls.add(cid)
+        bridge = None
+        try:
+            async with websockets.connect(settings.openai_live_url, additional_headers={
+                    "Authorization": f"Bearer {settings.openai_api_key}"}) as ai:
+                async def to_twilio(msg: dict) -> None:
+                    await ws.send_text(_json.dumps(msg))
+                bridge = LiveBridge(settings, c, to_twilio, ai)
+                await bridge.on_twilio(start)
+                await bridge.start()
+
+                async def from_ai():
+                    async for raw in ai:
+                        await bridge.on_openai(_json.loads(raw))
+                    bridge.ended.set()
+
+                async def from_twilio():
+                    try:
+                        while True:
+                            await bridge.on_twilio(_json.loads(await ws.receive_text()))
+                    except WebSocketDisconnect:
+                        bridge.ended.set()
+
+                tasks = [asyncio.create_task(x) for x in (from_ai(), from_twilio(), bridge.watchdog())]
+                await bridge.ended.wait()
+                for t in tasks:
+                    t.cancel()
+        except Exception:
+            log.exception("call %s bridge failed", cid)
+        finally:
+            live_calls.discard(cid)
+            ref = (call_store.get(cid) or {}).get("provider_ref")
+            if ref and hasattr(calls.provider, "hangup") and bridge and bridge.end_reason != "caller_hung_up":
+                await asyncio.to_thread(calls.provider.hangup, ref)
+            calls.finish(cid, bridge.outcome if bridge else None, bridge.transcript if bridge else [])
 
     @app.get("/api/sessions")
     def list_sessions(request: Request, limit: int = 50, mrn: Optional[str] = None) -> list[SessionView]:
@@ -413,16 +682,81 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
                     f.write(chunk)
             if size == 0:
                 raise HTTPException(400, "The recording is empty")
-            text = get("transcriber").transcribe(path).text.strip()
+            tr = get("transcriber")
+            # one speaker: no need to split by voice
+            one = "diarize" in inspect.signature(tr.transcribe).parameters
+            text = (tr.transcribe(path, diarize=False) if one else tr.transcribe(path)).text.strip()
         finally:
             if os.path.exists(path):
                 os.remove(path)
         return {"text": text}
 
+    def save_clip(audio: UploadFile, name: str, max_mb: int) -> str:
+        ctype = (audio.content_type or "").split(";")[0].strip()
+        suffix = AUDIO_TYPES.get(ctype) or os.path.splitext(audio.filename or "")[1].lower()
+        if suffix not in set(AUDIO_TYPES.values()):
+            raise HTTPException(415, f"Unsupported audio type {ctype or audio.filename!r}")
+        path = os.path.join(store.audio_dir, f"{name}-{os.urandom(4).hex()}{suffix}")
+        size = 0
+        try:
+            with open(path, "wb") as f:
+                while chunk := audio.file.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > max_mb * 1024 * 1024:
+                        raise HTTPException(413, f"The recording must be under {max_mb} MB")
+                    f.write(chunk)
+            if size == 0:
+                raise HTTPException(400, "The recording is empty")
+        except BaseException:
+            if os.path.exists(path):
+                os.remove(path)
+            raise
+        return path
+
+    def my_voice(request: Request) -> tuple[Principal, str]:
+        p = need(request, "record")
+        name = request.query_params.get("doctor", "")
+        if p.user is None and not name.strip():
+            raise HTTPException(400, "Give the doctor's name (?doctor=)")
+        return p, voice_owner(p.id if p.user else None, name)
+
+    @app.get("/api/voiceprint")
+    def voiceprint_status(request: Request) -> dict:
+        _, owner = my_voice(request)
+        vp = store.voiceprint(owner)
+        return {"enrolled": vp is not None, "created_at": vp[1] if vp else None, "speaker_separation": settings.diarize}
+
+    @app.post("/api/voiceprint")
+    def enrol_voice(request: Request, audio: UploadFile = File(...)) -> dict:
+        """The doctor reads a few sentences (15 to 30 seconds); their voiceprint lets the scribe label
+        their lines 'Doctor' in every later recording. Only the voiceprint (numbers, encrypted) is kept."""
+        _, owner = my_voice(request)
+        if settings.diarize != "on":
+            raise HTTPException(409, "Speaker separation is switched off on this scribe (SCRIBE_DIARIZE=on)")
+        path = save_clip(audio, "voice", MAX_DICTATION_MB)
+        try:
+            vec = get("transcriber").voiceprint(path)
+        except Exception as e:
+            log.exception("voiceprint failed")
+            raise HTTPException(422, f"Could not read a voice from this recording: {type(e).__name__}") from e
+        finally:
+            os.remove(path)
+        store.set_voiceprint(owner, vec)
+        audit(request, "voiceprint_enrol")
+        return voiceprint_status(request)
+
+    @app.delete("/api/voiceprint")
+    def forget_voice(request: Request) -> dict:
+        _, owner = my_voice(request)
+        store.delete_voiceprint(owner)
+        audit(request, "voiceprint_delete")
+        return voiceprint_status(request)
+
     def bundle_for(s: SessionView, approved_at: str) -> dict:
         return build_bundle(patient=s.patient, doctor=s.doctor, department=s.department, note=s.note,
                             encounter_start=s.created_at, approved_at=approved_at,
-                            mrn_system=settings.hospital_system, session_id=s.id, tz=settings.timezone)
+                            mrn_system=settings.hospital_system, session_id=s.id, tz=settings.timezone,
+                            consent=s.consent)
 
     @app.get("/api/sessions/{sid}/fhir")
     def preview_fhir(sid: str, request: Request) -> dict:
@@ -451,7 +785,8 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
                    "note": s.note.model_dump(exclude={"dialogue"})}
         try:
             ref = erp.send(bundle_for(s, approved_at), payload)
-            store.transition(sid, ("sending",), status="sent", erp_reference=ref, sent_at=now_iso())
+            if store.transition(sid, ("sending",), status="sent", erp_reference=ref, sent_at=now_iso()):
+                hooks["sent"](sid)
         except ErpError as e:
             store.transition(sid, ("sending",), status="send_failed", error=str(e))
         except Exception as e:                       # never leave a visit stuck in "sending"
@@ -506,6 +841,8 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         need(request, "audit")
         return users.verify()
 
+    if settings.background_jobs:
+        threading.Thread(target=retention_loop, daemon=True, name="retention").start()
     return app
 
 
