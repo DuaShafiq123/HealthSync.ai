@@ -75,6 +75,7 @@ def test_wrong_key_is_refused_not_misread(tmp_path, erp):
         load_cipher(str(tmp_path), "not base64!!")
 
 
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no Unix file modes (the data folder's ACL applies)")
 def test_key_file_is_private(tmp_path):
     load_cipher(str(tmp_path))
     assert oct(os.stat(tmp_path / "data.key").st_mode & 0o777) == "0o600"
