@@ -17,6 +17,7 @@ services:
     volumes:
       - scribe-data:/app/data
       - models:/models            # Whisper model downloads once and stays here
+      - ./models:/finetuned:ro    # our fine-tuned Urdu/English models (see train/)
     depends_on: [erp]
     restart: unless-stopped
     healthcheck:

@@ -8,3 +8,6 @@ data/
 *.ogg
 .pytest_cache/
 eval_results/
+
+# fine-tuned speech models (large binaries)
+models/
