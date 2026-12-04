@@ -1,2 +1,4 @@
 # Real patient photos (Part E): never upload to GitHub, they may show names and IDs
 test_photos/
+# App database and the photos people check in the app (private, stays on this computer)
+app_data/

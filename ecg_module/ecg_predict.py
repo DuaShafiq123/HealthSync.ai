@@ -8,10 +8,10 @@ Same steps as the training notebooks (Part D/F/G/H):
 Decision rules (D10, D19, D25):
     - Abnormal if the averaged "abnormal" probability >= the cut-off chosen on VALIDATION data
       (results/partg_cutoff.json for Part G).
-    - Retake if the ECG grid can not be found in the photo, or the model is not sure: the abnormal probability
-      is inside the not-sure zone chosen on validation (D28, results/partg_notsure_zone.json). Without that
-      file, the old D10 rule is used (less than 60% sure = probability between 0.40 and 0.60).
-    - Several photos of the same ECG: the answers are averaged (photos that need a retake are left out).
+    - RETAKE if the ECG grid can not be found in the photo.
+    - NOT SURE if the abnormal probability is inside the not-sure zone (D28 file for the model in use, e.g.
+      results/parth3_notsure_zone.json). Without that file, the old D10 rule is used (probability 0.40 to 0.60).
+    - Several photos of the same ECG: the photos with a grid are averaged (D32).
 
 This is a screening aid for a student project, NOT a diagnosis.
 
@@ -156,9 +156,33 @@ def load_photo(path_or_file, rotate=0):
     return np.asarray(im)
 
 
+def looks_like_no_ecg(img_rgb):
+    """D32 app-only check: the D22 grid box is missing or covers almost the whole photo AND no white paper is found.
+    This happened for a random-noise picture but for none of 120 real ECG pictures (our 80 test photos, the raw
+    iPhone photos, the doctor's photos, the WhatsApp photo and the Mendeley prints), so such a picture is sent back
+    as RETAKE instead of being read by the model. crop_grid itself is unchanged (same as the notebooks)."""
+    H, W = img_rgb.shape[:2]
+    box = find_grid_box(img_rgb)
+    whole = box is None or (box[2] - box[0]) * (box[3] - box[1]) >= WHOLE_PHOTO * W * H
+    return whole and find_paper_box(img_rgb) is None
+
+
+MIN_PAPER_SHARE = 0.20   # D33: lowest of 133 real ECG pictures 0.275 (a dark doctor photo); with D32 this stops 42 of 47 non-ECG pictures
+
+
+def paper_share(crop_rgb):
+    """D33: share of the cut-out grid that looks like ECG paper (light and not very colourful)."""
+    hsv = cv2.cvtColor(cv2.resize(crop_rgb, (IMG_W, IMG_H), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2HSV)
+    return float(((hsv[..., 2] > 150) & (hsv[..., 1] < 90)).mean())
+
+
 def prepare(img_rgb):
-    """Grid crop and resize, as in the notebooks. Returns (crop 320x576 RGB, grid_found)."""
+    """Grid crop and resize, as in the notebooks. Returns (crop 320x576 RGB, grid_found).
+    grid_found is False also when the picture does not look like an ECG photo (D32, D33): then the app asks
+    for a new photo instead of giving an answer."""
     grid, found = crop_grid(img_rgb)
+    if found and (looks_like_no_ecg(img_rgb) or paper_share(grid) < MIN_PAPER_SHARE):
+        found = False
     return cv2.resize(grid, (IMG_W, IMG_H), interpolation=cv2.INTER_AREA), found
 
 
@@ -202,12 +226,13 @@ def read_zone(path, cutoff):
 
 
 class ECGPredictor:
-    # Final model: Part H2 + TTA (D30). Older models: prefix="ecg_parth1" + results/parth1_cutoff.json (H1),
+    # Final model: Part H3 + TTA (D36). Older models: prefix="ecg_parth2" + results/parth2_cutoff.json (H2, D30),
+    # prefix="ecg_parth1" + results/parth1_cutoff.json (H1),
     # or prefix="ecg_partg" + results/partg_cutoff.json + model_name="Part G" (Part G).
-    def __init__(self, models_dir=os.path.join(HERE, "models"), prefix="ecg_parth2",
-                 cutoff_json=os.path.join(HERE, "results", "parth2_cutoff.json"), model_name="Part H + TTA",
+    def __init__(self, models_dir=os.path.join(HERE, "models"), prefix="ecg_parth3",
+                 cutoff_json=os.path.join(HERE, "results", "parth3_cutoff.json"), model_name="Part H + TTA",
                  folds=None, tta=None, device="cpu",
-                 zone_json=os.path.join(HERE, "results", "parth2_notsure_zone.json")):
+                 zone_json=os.path.join(HERE, "results", "parth3_notsure_zone.json")):
         self.cutoff, tta_from_file, self.model_name = read_cutoff(cutoff_json, model_name)
         self.tta = tta_from_file if tta is None else tta
         self.zone = read_zone(zone_json, self.cutoff)
@@ -251,24 +276,31 @@ class ECGPredictor:
         crop, found = prepare(img_rgb)
         p, p4 = self.predict_crop(crop)
         unsure = self.not_sure(p)
-        retake = (not found) or unsure
-        reason = "ECG grid not found in the photo" if not found else (self.not_sure_text(p) if unsure else "")
-        return {"p_abnormal": p, "p4": p4, "grid_found": found, "retake": retake, "reason": reason, "crop": crop}
+        retake = not found                          # a new photo is needed only when the ECG grid is not found
+        reason = "not an ECG photo, or ECG grid not found" if not found else (self.not_sure_text(p) if unsure else "")
+        return {"p_abnormal": p, "p4": p4, "grid_found": found, "retake": retake, "unsure": unsure,
+                "reason": reason, "crop": crop}
 
     def decide(self, photo_results):
-        """Combine one or more photos of the SAME ECG into one answer."""
-        good = [r for r in photo_results if r["grid_found"] and not r["retake"]]
+        """Combine one or more photos of the SAME ECG into one answer (D32).
+        RETAKE: the ECG grid was not found in any photo. Otherwise the photos with a grid are averaged;
+        NOT SURE: the average is in the not-sure zone (the numbers are still shown); else NORMAL or ABNORMAL."""
+        good = [r for r in photo_results if r["grid_found"]]
         if not good:
-            reasons = "; ".join(r["reason"] for r in photo_results if r["reason"])
-            return {"result": "RETAKE", "message": f"Please take a new photo ({reasons}).", "n_used": 0}
+            return {"result": "RETAKE", "n_used": 0,
+                    "message": "This does not look like a photo of a paper ECG, or the ECG grid was not found. "
+                               "Please take a new photo of the ECG paper: paper flat, good light, phone held "
+                               "sideways, the whole grid in the picture."}
         p = float(np.mean([r["p_abnormal"] for r in good]))
         p4 = np.mean([r["p4"] for r in good], axis=0)
+        groups = {CLASS_NAMES[c]: float(v) for c, v in zip(CLASSES, p4)}
         if self.not_sure(p):
-            return {"result": "RETAKE", "message": "The photos disagree, please take a new photo.",
-                    "p_abnormal": p, "n_used": len(good)}
+            return {"result": "NOT SURE", "p_abnormal": p, "cutoff": self.cutoff, "n_used": len(good), "groups": groups,
+                    "message": "The model is not sure about this ECG. Please show it to a doctor. "
+                               "A second, clearer photo of the same ECG may also help."}
         abnormal = p >= (self.zone[1] if self.zone is not None else self.cutoff)
         out = {"result": "ABNORMAL" if abnormal else "NORMAL", "p_abnormal": p, "cutoff": self.cutoff,
-               "n_used": len(good), "groups": {CLASS_NAMES[c]: float(v) for c, v in zip(CLASSES, p4)}}
+               "n_used": len(good), "groups": groups}
         if abnormal:
             order = 1 + np.argsort(p4[1:])[::-1]       # MI / HB / PMI, most likely first
             first, second = CLASS_NAMES[CLASSES[order[0]]], CLASS_NAMES[CLASSES[order[1]]]

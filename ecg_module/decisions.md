@@ -445,6 +445,91 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - **Rule:** H3 replaces H2 in the app unless its validation AUC (Part H + TTA) is below 0.939 (H2's 0.944 minus 0.005).
   The P41-P60 photos are reported, not used to choose. If H3 is chosen, the not-sure zone (D28 rule) is chosen for H3.
 
+### D32 - App answers: NORMAL / ABNORMAL / NOT SURE / RETAKE (4 Dec 2026)
+- RETAKE only when the ECG grid is not found (message says how to take a better photo). A photo the model is unsure
+  about now gives NOT SURE ("show it to a doctor"), with the chance and the group chart still shown. Several photos of
+  one ECG: all photos with a grid are averaged.
+- App-only check `looks_like_no_ecg`: if the D22 grid box is missing or covers 92% or more of the photo AND no white
+  paper is found, the photo is not read (RETAKE). It caught a random-noise picture and none of 120 real ECG pictures.
+  `crop_grid` is unchanged, so the notebooks (H3) and the app still crop the same way.
+- Known limit: other non-ECG pictures (e.g. 4 of 19 app screenshots) can still get an answer. A real "is this an ECG?"
+  check is future work; in the demo, use only ECG photos.
+
+### D33 - No more photos; demo and doctor-photo test ready (4 Dec 2026)
+- **No new ECG photos will be taken.** The app must be complete by 5 Dec and the presentation is on 7 Dec, so we use
+  the photos we already have. H2 stays in the app until the D31 rule picks H2 or H3.
+- **Demo photos:** `test_photos/demo_photos/` holds one photo per group (Normal, MI, HB, PMI) from the test pages
+  P41-P60 (never trained on) that H2 + TTA got right with a strong score, plus one real hospital ECG (E02) and
+  two backups. Page P41 is left out because every model calls this normal page abnormal. See its README.
+- **Demo accounts and test checklist:** `demo_prep/demo_accounts.md` (fake patients and doctors) and
+  `demo_prep/test_checklist.md` (login, upload, all 4 answers, PDF, doctor review).
+- **Doctor's photos:** `run_doctor_photos.py --model h2` (or `h3`) runs the model on the 17 test photos, turned upright
+  with the `rotation` column, and writes `test_photos/doctor_photos/results_<model>.csv`. labels.csv is not changed.
+  Scoring still waits for the doctor's labels (D21).
+
+### D34 - "Not an ECG photo" check in the app (4 Dec 2026)
+- A photo is not read (RETAKE: "This does not look like a photo of a paper ECG...") when D32 fires OR when less than
+  20% of the cut-out grid looks like ECG paper (light and not very colourful, `paper_share` in ecg_predict.py).
+- Checked on 133 real ECG pictures (our 80 test photos, raw iPhone photos, 18 doctor photos, the WhatsApp photo,
+  20 Mendeley prints, 14 Mendeley originals): 133 accepted (lowest paper share 0.275, a dark doctor photo).
+  47 non-ECG pictures (19 app screenshots, 27 scikit-image test pictures, noise): 42 stopped. Still passing: 3 white
+  screenshots, a page of text, a grey photo. The 20% line was chosen on these same pictures (no separate test set).
+- Tried and dropped: similarity to known ECGs in the model's own features, and a small classifier on those features:
+  both stopped real doctor photos of new ECG formats.
+
+### D35 - Full app (MVP) in the Glass Teal style (4 Dec 2026)
+- `healthsync_app.py` (Streamlit): login for patients and doctors (the FAKE demo people of demo_prep/demo_accounts.md,
+  password Demo@1234; new patients can sign up), patient profile, new ECG check, my results with the doctor's review,
+  PDF report download (`hs_report.py`, fpdf2), doctor dashboard (review queue: abnormal and not sure first),
+  review page (decision + note the patient sees), patient list. Data in `app_data/` (SQLite + photos, not on GitHub).
+- Style from the Glass Teal design (teal #0F5257, glass cards, Figtree), theme in `.streamlit/config.toml`.
+- Desktop: `HealthSync.bat` starts the app and opens it in its own Edge window (app mode).
+- `app_demo.py` stays as the simple one-page demo.
+
+### D36 - Final model: Part H3 + TTA (4 Dec 2026, replaces D30, by the D31 rule)
+- H3 = H2 with the app's crop (D27) in training. Validation AUC (Part H + TTA) 0.943 >= 0.939, so by the D31 rule
+  (written before the run) H3 replaces H2. Cut-off 0.3335 (chosen on validation), files `results/parth3_*`,
+  models `models/ecg_parth3_fold0-4.pt`. Leak checks passed (0 common ECGs, patients, identical pictures).
+- Final test on our 80 photos P41-P60 (one fold model per page, same folds as H2, `results/final_test_H2_H3.csv`):
+
+| Model | Abnormal found | Normal correct | AUC | Group right (abnormal photos) |
+|---|---|---|---|---|
+| H2 + TTA | 59/60 | 17/20 | 0.983 | 53/60 |
+| H3 + TTA | 59/60 | 17/20 | 0.988 | 57/60 |
+
+  Both models got the same photos wrong (missed P51_sma525f; false alarms P41 x2, P42_m2101k7ag).
+- Other tests: almost the same as H2. ECG-Image photos of paper, per ECG: H3 sens 0.927, spec 0.825 (22 false
+  alarms) vs H2 0.927 / 0.857 (18). PMcardio 66 safe ECGs: both sens 1.00; H3 spec 0.43 (4/7 false alarms) vs H2 0.57.
+- Honest summary: fixing the crop did not make Normal-vs-Abnormal better; H3 is a little better at the group and
+  equal on our own photos. We follow the rule written before the run.
+- App: `ecg_predict.py` defaults to `ecg_parth3` + `results/parth3_cutoff.json`; `MODEL_NAME = "Part H3 + TTA (D36)"`.
+  Demo photos checked with H3: same answers as H2 (Normal 0.04, MI 0.94, HB 0.94, PMI 0.96; hospital E02 = NOT SURE 0.42).
+- H2 files are kept (go back: prefix="ecg_parth2", cutoff_json="results/parth2_cutoff.json").
+
+### D37 - Not-sure zone for H3 + TTA (4 Dec 2026, D28 rule unchanged)
+- Notebook `notebooks/ecg_part_h3_notsure_zone.ipynb` on Kaggle: the 5 H3 models with TTA on the H3 VALIDATION
+  pictures only (178 ECGs, 1,040 pictures, 342 phone photos of paper, grid found 100%). Check passed: the cut-off
+  from these predictions is 0.3335 = the H3 file. Test pictures never loaded. Notebook TTA checked equal to the app's
+  (same numbers on 2 demo photos).
+- Zone (file `results/parth3_notsure_zone.json`): **Normal < 0.116, Abnormal >= 0.374, not sure in between.**
+
+| Validation phone photos of paper (342) | old rule (cut-off 0.3335 + D10 40-60%) | new rule (D28) |
+|---|---|---|
+| "not sure" photos | 10% | 31% |
+| "Normal" answers right | 93% (125 photos) | 97% (33 photos) |
+| "Abnormal" answers right | 91% (182 photos) | 90% (204 photos) |
+| abnormal photos called Normal | 9 of 199 | 1 of 199 |
+| normal photos called Abnormal | 17 of 143 | 20 of 143 |
+
+- Reading: far fewer sick people called Normal (9 -> 1), but 3 of 10 validation photos become "not sure", and the
+  97% rests on only 33 photos. Validation pictures were also used by H3 to pick its epochs, so this is a bit optimistic.
+- Our 80 test photos P41-P60 (one fold model per page, reported only): old rule 17/18 "Normal" right, 1 abnormal
+  photo (P51_sma525f, 0.30) called Normal, 3 not sure; new rule 16/16 "Normal" right, 0 abnormal called Normal,
+  2 not sure (P41_sma525f normal 0.29, P51_sma525f abnormal 0.30), 59/62 "Abnormal" right.
+- Demo photos (all 5 models): Normal 0.04 = NORMAL, MI/HB/PMI 0.94-0.96 = ABNORMAL (unchanged). Hospital E02
+  (machine text: normal, no doctor label) 0.42: was NOT SURE, is now ABNORMAL. Do not use it as a "not sure" example.
+- App: `ecg_predict.py` reads the file automatically (no code change).
+
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?
@@ -456,7 +541,7 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - [ ] Add the left-side masking test as a permanent cell in the notebook.
 - [x] Add `ecg_module/test_photos/` to `.gitignore` before any real photos are saved there (done: `ecg_module/.gitignore`).
 - [x] Part D: phone-photo test with PMcardio (results above: does not work on photos yet).
-- [ ] Part E: test on the doctor's photos (D21).
+- [ ] Part E: test on the doctor's photos (D21). Script ready: `run_doctor_photos.py` (D33); needs the doctor's labels to score.
 - [ ] Decide the cut-off for "Abnormal" on separate data (D19).
 - [ ] Check the "Retake photo" rule (D10, 60% sure) with the Part F model (on photos it asks for a retake only 2.7% of the time).
 - [ ] Build the demo with the final model (Part G now, D25) and the grid crop, and test it on real phone photos of ECG papers.
@@ -469,5 +554,5 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - [ ] Final test on pages P41-P60 photos and on the doctor's photos (needs the doctor's labels).
 - [ ] Re-test the doctor's photos after D27 (only E11's crop changed).
 - [x] Run `ecg_part_g_notsure_zone.ipynb` on Kaggle and fill in D28 results (done for Part G).
-- [ ] Choose the not-sure zone for the final model (Part H + TTA, or H2 if it replaces it), D28 rule.
-- [ ] Run `ecg_part_h3.ipynb` on Kaggle (D31), then apply the D31 rule (H3 or H2).
+- [x] Choose the not-sure zone for the final model (H3 + TTA, D36), D28 rule: D37.
+- [x] Run `ecg_part_h3.ipynb` on Kaggle (D31), then apply the D31 rule (H3 or H2): H3 (D36).

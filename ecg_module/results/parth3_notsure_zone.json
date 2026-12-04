@@ -1,0 +1,10 @@
+{
+ "low": 0.116,
+ "high": 0.3742,
+ "cutoff": 0.3334999978542328,
+ "chosen_on": "H3 + TTA validation, phone photos of paper, per picture",
+ "normal_side_target": 0.95,
+ "abnormal_side_target": 0.9,
+ "n_photos": 342,
+ "not_sure_share": 0.307
+}

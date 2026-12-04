@@ -21,9 +21,13 @@ from ecg_predict import ECGPredictor, load_photo, prepare
 st.set_page_config(page_title="HealthSync - ECG photo check", page_icon="🫀", layout="centered")
 
 
+def predictor_name():
+    return "Part H3 + TTA (D36)"
+
+
 @st.cache_resource
 def get_predictor():
-    return ECGPredictor()          # Part H2 + TTA models + the cut-off chosen on validation (D30)
+    return ECGPredictor()          # Part H3 + TTA models + the cut-off chosen on validation (D36)
 
 
 st.title("HealthSync: ECG photo check")
@@ -35,6 +39,16 @@ with st.expander("How to take the photo", expanded=False):
         "- Hold the phone **sideways** so the whole ECG grid is in the photo.\n"
         "- Take **2 or 3 photos** of the same ECG for a safer answer.\n"
         "- After uploading, turn each photo until the writing on the paper reads normally."
+    )
+
+with st.expander("About the model", expanded=False):
+    st.markdown(
+        f"- Model: **{predictor_name()}**, EfficientNet-B0, 5 models averaged, each photo checked 5 times (TTA).\n"
+        "- Trained on: Mendeley ECG images (Pakistan), PTB-XL, ECG-Image-Database and PMcardio phone photos, "
+        "and our own phone photos of 40 printed ECGs (4 phones).\n"
+        "- Final test on 80 of our own phone photos (20 printed ECGs x 4 phones) the model never saw: "
+        "59 of 60 abnormal and 17 of 20 normal photos right (AUC 0.99); heart-problem group right for 57 of 60.\n"
+        "- A screening aid for a student project, not a diagnosis."
     )
 
 files = st.file_uploader("Photos of ONE ECG (1 to 3)", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
@@ -68,7 +82,9 @@ if st.button("Check ECG", type="primary"):
         decision = predictor.decide(results)
 
     if decision["result"] == "RETAKE":
-        st.warning(f"🔁 {decision['message']}")
+        st.warning(f"🔁 RETAKE: {decision['message']}")
+    elif decision["result"] == "NOT SURE":
+        st.warning(f"🤔 NOT SURE: {decision['message']}")
     elif decision["result"] == "ABNORMAL":
         st.error(f"⚠️ ABNORMAL: {decision['message']}")
         st.write(f"Most likely group: **{decision['likely_group']}**")
@@ -93,7 +109,9 @@ if st.button("Check ECG", type="primary"):
         bars = base.mark_bar()
         labels = base.mark_text(align="left", dx=4).encode(text=alt.Text("Chance:Q", format=".0%"))
         st.altair_chart(bars + labels, width="stretch")
+        st.caption("Groups learned from the Mendeley dataset: Normal, Myocardial Infarction (heart attack), "
+                   "Abnormal Heartbeat, History of MI. A guide only, not a diagnosis.")
     with st.expander("Details per photo"):
         for i, r in enumerate(results, 1):
             st.write(f"Photo {i}: abnormal {r['p_abnormal']:.0%}, grid found {r['grid_found']}"
-                     + (f", retake: {r['reason']}" if r["retake"] else ""))
+                     + (f" ({r['reason']})" if r["reason"] else ""))
