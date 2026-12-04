@@ -23,7 +23,7 @@ st.set_page_config(page_title="HealthSync - ECG photo check", page_icon="🫀", 
 
 @st.cache_resource
 def get_predictor():
-    return ECGPredictor()          # Part H1 + TTA models + the cut-off chosen on validation (D29)
+    return ECGPredictor()          # Part H2 + TTA models + the cut-off chosen on validation (D30)
 
 
 st.title("HealthSync: ECG photo check")

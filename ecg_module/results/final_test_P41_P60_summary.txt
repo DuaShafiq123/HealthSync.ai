@@ -1,0 +1,23 @@
+Final test on our own phone photos of printed Mendeley ECGs (pages P41-P60), 4 Dec 2026
+- 80 photos = 20 pages x 4 phones: Redmi Note 10 (m2101k7ag), Galaxy A32 (sma325f), Galaxy A52 (sma525f), iPhone 14.
+  The iPhone folder first had 59 photos: page P55 (IMG_4523.JPG, taken 01:29:08 between P54 and P56) was added later.
+  iPhone file -> page was checked by eye from the code printed on each page (E4504-E4517 = P41-P54,
+  IMG_4523 = P55, E4519-E4522 = P56-P59, E4524 = P60).
+- 5 Normal pages (20 photos) and 15 Abnormal pages (60 photos: 5 MI, 5 HB, 5 PMI).
+- Each page was checked ONLY with the one fold model that never trained on that Mendeley ECG
+  (column model_to_use_for_test in parth2_print_page_folds.csv). These pages were never uploaded to Kaggle.
+- Crop: the app crop (D22 + paper fallback D27). The old D22 crop alone found the grid in 45 of 80 photos
+  (Redmi 5/20, Galaxy A32 0/20, Galaxy A52 20/20, iPhone 20/20); the app crop found it in 80/80.
+- Cut-off: the validation cut-off of each model's 5-model ensemble, used here on one fold model (an approximation).
+
+All 4 phones, per photo   | Abnormal found | Normal correct | AUC
+Part G                    | 59/60          | 16/20          | 0.933
+H1 + TTA                  | 60/60          | 16/20          | 0.958
+H2 + TTA                  | 59/60          | 17/20          | 0.983
+
+Per page (all photos of a page averaged): all three models 15/15 abnormal pages and 4/5 normal pages
+(normal page P41 is called Abnormal by every model).
+4-group label right on abnormal photos: 88% for all three models.
+
+Mistakes of H2 + TTA: false alarms on P41 Redmi, P42 Redmi, P41 iPhone (all Normal); missed P51 Galaxy A52 (HB).
+Caution: small test (only 5 normal pages). Good for a demo claim, not a strong statistic.

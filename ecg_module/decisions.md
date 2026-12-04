@@ -414,6 +414,37 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - Still to do: choose the not-sure zone for Part H + TTA with the D28 rule (needs TTA on validation), unless H2
   replaces Part H1 first.
 
+### D30 - Final model: Part H2 + TTA (4 Dec 2026, replaces D29)
+- H2 = H1 + our own phone photos of printed Mendeley ECGs: 160 training photos (pages P01-P40 x 4 phones: Redmi Note 10,
+  Galaxy A32, Galaxy A52, iPhone 14). The iPhone folder had 59 photos (P55 was not copied to the PC); its 40 training
+  photos were added with `add_iphone_train.py`. Each photo is used only by the 4 fold models that trained on that ECG.
+- Validation (choose model): H1 + TTA AUC 0.948, H2 + TTA AUC 0.944 = a tie by our 0.005 rule. Validation has no photos
+  like ours, so it can not measure what H2 was built for. Chosen: H2, because it is the model trained on our kind of
+  photos. Honest note: the ECG-Image test results of H2 had already been printed when this was decided.
+- ECG-Image test (phone photos of paper, per ECG, validation cut-off 0.3595): sens 0.927 (12 missed of 165),
+  spec 0.857 (18 false alarms of 126) vs H1 + TTA 0.933 / 0.786 (11 / 27). Specificity target (>= 0.80) met for the
+  first time; sensitivity target (>= 0.95) still not met. PMcardio real camera: same as before (4 of 7 normal flagged).
+- **Final test on our own photos, pages P41-P60** (never on Kaggle, 80 photos = 20 pages x 4 phones, each page checked
+  only with the fold model that never saw that ECG; file `results/final_test_P41_P60.csv` + summary):
+  | per photo | abnormal found | normal correct | AUC |
+  |---|---|---|---|
+  | Part G | 59/60 | 16/20 | 0.933 |
+  | H1 + TTA | 60/60 | 16/20 | 0.958 |
+  | H2 + TTA | 59/60 | 17/20 | 0.983 |
+  Per page: all three 15/15 abnormal, 4/5 normal (normal page P41 flagged by every model). Small test (5 normal pages).
+- Doctor photos (smoke test, machine labels only): H2 makes no wrong call on a labeled photo; faulty recordings E08 and
+  E10 give "not sure". WhatsApp Cardioline photo: Abnormal 0.70.
+- App: `ecg_predict.py` now defaults to `ecg_parth2_fold*.pt` + `results/parth2_cutoff.json`. About 1.4 s per photo on CPU.
+
+### D31 - Part H3 = H2 with the app's crop (4 Dec 2026, rule written BEFORE the run)
+- In H2 the old crop (D22) found the grid in only 62% of our own training photos; on the test photos it found 45 of 80
+  (Galaxy A32 0/20, Redmi 5/20). The app's crop (D27) found 80/80. So the model trained on photos cut differently from
+  what the app gives it.
+- H3 (`notebooks/ecg_part_h3.ipynb`, run name `parth3`) = the H2 notebook with ONLY the crop changed to D27 (same code
+  as the app: checked equal on 88 photos). Same data, seed, start (Part G models) and settings.
+- **Rule:** H3 replaces H2 in the app unless its validation AUC (Part H + TTA) is below 0.939 (H2's 0.944 minus 0.005).
+  The P41-P60 photos are reported, not used to choose. If H3 is chosen, the not-sure zone (D28 rule) is chosen for H3.
+
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?
@@ -439,3 +470,4 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - [ ] Re-test the doctor's photos after D27 (only E11's crop changed).
 - [x] Run `ecg_part_g_notsure_zone.ipynb` on Kaggle and fill in D28 results (done for Part G).
 - [ ] Choose the not-sure zone for the final model (Part H + TTA, or H2 if it replaces it), D28 rule.
+- [ ] Run `ecg_part_h3.ipynb` on Kaggle (D31), then apply the D31 rule (H3 or H2).

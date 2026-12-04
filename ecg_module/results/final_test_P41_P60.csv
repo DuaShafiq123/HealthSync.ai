@@ -1,0 +1,81 @@
+photo,page,phone,group,truth,fold,landscape,grid_found_old_D22,grid_found_app,p_Part G,group_Part G,p_H1 + TTA,group_H1 + TTA,p_H2 + TTA,group_H2 + TTA
+P41_iphone14 (IMG_E4504.JPG),P41,iphone14,Normal,0,2,True,True,True,0.8838,Normal,0.6244,Normal,0.5589,Normal
+P41_m2101k7ag_1.jpg,P41,m2101k7ag,Normal,0,2,True,True,True,0.9125,MI,0.8641,PMI,0.7301,Normal
+P41_sma325f_1.jpg,P41,sma325f,Normal,0,2,True,False,True,0.2266,Normal,0.1862,Normal,0.1151,Normal
+P41_sma525f_1.jpg,P41,sma525f,Normal,0,2,True,True,True,0.8307,MI,0.5083,Normal,0.3029,Normal
+P42_iphone14 (IMG_E4505.JPG),P42,iphone14,Normal,0,2,True,True,True,0.1014,Normal,0.0746,Normal,0.059,Normal
+P42_m2101k7ag_1.jpg,P42,m2101k7ag,Normal,0,2,True,False,True,0.9548,MI,0.9535,PMI,0.8299,Normal
+P42_sma325f_1.jpg,P42,sma325f,Normal,0,2,True,False,True,0.1851,Normal,0.1227,Normal,0.0852,Normal
+P42_sma525f_1.jpg,P42,sma525f,Normal,0,2,True,True,True,0.2587,Normal,0.1591,Normal,0.0751,Normal
+P43_iphone14 (IMG_E4506.JPG),P43,iphone14,Normal,0,4,True,True,True,0.0275,Normal,0.0229,Normal,0.0303,Normal
+P43_m2101k7ag_1.jpg,P43,m2101k7ag,Normal,0,4,True,False,True,0.0541,Normal,0.0301,Normal,0.0242,Normal
+P43_sma325f_1.jpg,P43,sma325f,Normal,0,4,True,False,True,0.0612,Normal,0.0385,Normal,0.0271,Normal
+P43_sma525f_1.jpg,P43,sma525f,Normal,0,4,True,True,True,0.0231,Normal,0.0191,Normal,0.023,Normal
+P44_iphone14 (IMG_E4507.JPG),P44,iphone14,Normal,0,4,True,True,True,0.0564,Normal,0.0398,Normal,0.0436,Normal
+P44_m2101k7ag_1.jpg,P44,m2101k7ag,Normal,0,4,True,False,True,0.0754,Normal,0.0745,Normal,0.03,Normal
+P44_sma325f_1.jpg,P44,sma325f,Normal,0,4,True,False,True,0.091,Normal,0.0926,Normal,0.031,Normal
+P44_sma525f_1.jpg,P44,sma525f,Normal,0,4,True,True,True,0.1031,Normal,0.0703,Normal,0.0473,Normal
+P45_iphone14 (IMG_E4508.JPG),P45,iphone14,Normal,0,2,True,True,True,0.0389,Normal,0.0436,Normal,0.0323,Normal
+P45_m2101k7ag_1.jpg,P45,m2101k7ag,Normal,0,2,True,False,True,0.0265,Normal,0.0379,Normal,0.0308,Normal
+P45_sma325f_1.jpg,P45,sma325f,Normal,0,2,True,False,True,0.0436,Normal,0.0441,Normal,0.046,Normal
+P45_sma525f_1.jpg,P45,sma525f,Normal,0,2,True,True,True,0.0348,Normal,0.0474,Normal,0.032,Normal
+P46_iphone14 (IMG_E4509.JPG),P46,iphone14,MI,1,1,True,True,True,0.9266,MI,0.9433,MI,0.918,MI
+P46_m2101k7ag_1.jpg,P46,m2101k7ag,MI,1,1,True,False,True,0.9417,MI,0.9629,MI,0.9411,MI
+P46_sma325f_1.jpg,P46,sma325f,MI,1,1,True,False,True,0.9194,MI,0.9565,MI,0.9389,PMI
+P46_sma525f_1.jpg,P46,sma525f,MI,1,1,True,True,True,0.9686,MI,0.9757,MI,0.9575,MI
+P47_iphone14 (IMG_E4510.JPG),P47,iphone14,MI,1,0,True,True,True,0.9433,MI,0.9106,MI,0.9186,MI
+P47_m2101k7ag_1.jpg,P47,m2101k7ag,MI,1,0,True,False,True,0.9511,MI,0.9306,MI,0.9055,MI
+P47_sma325f_1.jpg,P47,sma325f,MI,1,0,True,False,True,0.6975,MI,0.676,MI,0.7237,MI
+P47_sma525f_1.jpg,P47,sma525f,MI,1,0,True,True,True,0.9391,MI,0.8938,MI,0.8611,MI
+P48_iphone14 (IMG_E4511.JPG),P48,iphone14,MI,1,4,True,True,True,0.8581,MI,0.9398,MI,0.8639,MI
+P48_m2101k7ag_1.jpg,P48,m2101k7ag,MI,1,4,True,False,True,0.9177,MI,0.9369,MI,0.9241,MI
+P48_sma325f_1.jpg,P48,sma325f,MI,1,4,True,False,True,0.8698,MI,0.9382,MI,0.9394,MI
+P48_sma525f_1.jpg,P48,sma525f,MI,1,4,True,True,True,0.894,MI,0.9125,MI,0.9302,MI
+P49_iphone14 (IMG_E4512.JPG),P49,iphone14,MI,1,3,True,True,True,0.9865,MI,0.9778,MI,0.9869,MI
+P49_m2101k7ag_1.jpg,P49,m2101k7ag,MI,1,3,True,True,True,0.9856,HB,0.9779,MI,0.9799,MI
+P49_sma325f_1.jpg,P49,sma325f,MI,1,3,True,False,True,0.9883,HB,0.9828,HB,0.9898,MI
+P49_sma525f_1.jpg,P49,sma525f,MI,1,3,True,True,True,0.9872,MI,0.9715,MI,0.9846,MI
+P50_iphone14 (IMG_E4513.JPG),P50,iphone14,MI,1,4,True,True,True,0.9189,MI,0.9321,MI,0.9456,MI
+P50_m2101k7ag_1.jpg,P50,m2101k7ag,MI,1,4,True,False,True,0.9591,MI,0.9619,MI,0.9736,MI
+P50_sma325f_1.jpg,P50,sma325f,MI,1,4,True,False,True,0.9721,MI,0.9721,MI,0.9717,MI
+P50_sma525f_1.jpg,P50,sma525f,MI,1,4,True,True,True,0.9342,MI,0.9392,MI,0.9545,MI
+P51_iphone14 (IMG_E4514.JPG),P51,iphone14,HB,1,2,True,True,True,0.9726,PMI,0.9176,PMI,0.9038,HB
+P51_m2101k7ag_1.jpg,P51,m2101k7ag,HB,1,2,True,False,True,0.9031,PMI,0.8602,PMI,0.7499,Normal
+P51_sma325f_1.jpg,P51,sma325f,HB,1,2,True,False,True,0.8958,HB,0.8852,HB,0.9171,HB
+P51_sma525f_1.jpg,P51,sma525f,HB,1,2,True,True,True,0.8697,PMI,0.7624,Normal,0.3212,Normal
+P52_iphone14 (IMG_E4515.JPG),P52,iphone14,HB,1,0,True,True,True,0.8999,HB,0.9199,HB,0.9189,HB
+P52_m2101k7ag_1.jpg,P52,m2101k7ag,HB,1,0,True,False,True,0.9752,HB,0.9669,HB,0.9507,HB
+P52_sma325f_1.jpg,P52,sma325f,HB,1,0,True,False,True,0.944,HB,0.9366,HB,0.947,HB
+P52_sma525f_1.jpg,P52,sma525f,HB,1,0,True,True,True,0.8444,HB,0.8865,HB,0.9161,HB
+P53_iphone14 (IMG_E4516.JPG),P53,iphone14,HB,1,4,True,True,True,0.7773,HB,0.6757,HB,0.8574,HB
+P53_m2101k7ag_1.jpg,P53,m2101k7ag,HB,1,4,True,False,True,0.9112,HB,0.9361,HB,0.937,HB
+P53_sma325f_1.jpg,P53,sma325f,HB,1,4,True,False,True,0.6941,HB,0.5722,HB,0.535,HB
+P53_sma525f_1.jpg,P53,sma525f,HB,1,4,True,True,True,0.888,HB,0.928,HB,0.9362,HB
+P54_iphone14 (IMG_E4517.JPG),P54,iphone14,HB,1,2,True,True,True,0.8111,HB,0.8614,HB,0.813,HB
+P54_m2101k7ag_1.jpg,P54,m2101k7ag,HB,1,2,True,False,True,0.9419,HB,0.9037,HB,0.5114,HB
+P54_sma325f_1.jpg,P54,sma325f,HB,1,2,True,False,True,0.9383,HB,0.9177,HB,0.7324,HB
+P54_sma525f_1.jpg,P54,sma525f,HB,1,2,True,True,True,0.3681,HB,0.517,HB,0.4495,HB
+P55_iphone14 (IMG_4523.JPG),P55,iphone14,HB,1,1,True,True,True,0.904,HB,0.9176,HB,0.9263,HB
+P55_m2101k7ag_1.jpg,P55,m2101k7ag,HB,1,1,True,True,True,0.7027,HB,0.799,HB,0.6793,Normal
+P55_sma325f_1.jpg,P55,sma325f,HB,1,1,True,False,True,0.7152,HB,0.8403,HB,0.8186,HB
+P55_sma525f_1.jpg,P55,sma525f,HB,1,1,True,True,True,0.9543,HB,0.9591,HB,0.9343,HB
+P56_iphone14 (IMG_E4519.JPG),P56,iphone14,PMI,1,2,True,True,True,0.9222,PMI,0.9451,PMI,0.9572,PMI
+P56_m2101k7ag_1.jpg,P56,m2101k7ag,PMI,1,2,True,True,True,0.959,PMI,0.9569,PMI,0.9627,PMI
+P56_sma325f_1.jpg,P56,sma325f,PMI,1,2,True,False,True,0.95,PMI,0.936,PMI,0.9528,PMI
+P56_sma525f_1.jpg,P56,sma525f,PMI,1,2,True,True,True,0.9446,PMI,0.9614,PMI,0.958,PMI
+P57_iphone14 (IMG_E4520.JPG),P57,iphone14,PMI,1,3,True,True,True,0.9744,PMI,0.9706,PMI,0.9635,PMI
+P57_m2101k7ag_1.jpg,P57,m2101k7ag,PMI,1,3,True,False,True,0.9509,PMI,0.936,PMI,0.9545,PMI
+P57_sma325f_1.jpg,P57,sma325f,PMI,1,3,True,False,True,0.9678,PMI,0.9573,PMI,0.9661,PMI
+P57_sma525f_1.jpg,P57,sma525f,PMI,1,3,True,True,True,0.9834,PMI,0.9807,PMI,0.9736,PMI
+P58_iphone14 (IMG_E4521.JPG),P58,iphone14,PMI,1,3,True,True,True,0.9605,PMI,0.9456,PMI,0.9268,PMI
+P58_m2101k7ag_1.jpg,P58,m2101k7ag,PMI,1,3,True,False,True,0.9555,PMI,0.9525,PMI,0.8796,PMI
+P58_sma325f_1.jpg,P58,sma325f,PMI,1,3,True,False,True,0.9501,PMI,0.9411,PMI,0.9361,PMI
+P58_sma525f_1.jpg,P58,sma525f,PMI,1,3,True,True,True,0.9073,PMI,0.9267,PMI,0.9027,PMI
+P59_iphone14 (IMG_E4522.JPG),P59,iphone14,PMI,1,0,True,True,True,0.9365,PMI,0.9205,PMI,0.9376,PMI
+P59_m2101k7ag_1.jpg,P59,m2101k7ag,PMI,1,0,True,False,True,0.9429,HB,0.9653,HB,0.9284,HB
+P59_sma325f_1.jpg,P59,sma325f,PMI,1,0,True,False,True,0.9004,PMI,0.9155,HB,0.911,HB
+P59_sma525f_1.jpg,P59,sma525f,PMI,1,0,True,True,True,0.8892,PMI,0.9252,PMI,0.9413,PMI
+P60_iphone14 (IMG_E4524.JPG),P60,iphone14,PMI,1,3,True,True,True,0.9587,PMI,0.9554,PMI,0.9455,PMI
+P60_m2101k7ag_1.jpg,P60,m2101k7ag,PMI,1,3,True,True,True,0.9637,PMI,0.9544,PMI,0.9491,PMI
+P60_sma325f_1.jpg,P60,sma325f,PMI,1,3,True,False,True,0.9569,PMI,0.9562,PMI,0.9622,PMI
+P60_sma525f_1.jpg,P60,sma525f,PMI,1,3,True,True,True,0.9786,MI,0.9785,MI,0.9441,MI

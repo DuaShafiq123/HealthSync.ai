@@ -202,12 +202,12 @@ def read_zone(path, cutoff):
 
 
 class ECGPredictor:
-    # Final model: Part H1 + TTA, chosen on validation (D29). For Part G use prefix="ecg_partg",
-    # cutoff_json=results/partg_cutoff.json, model_name="Part G", zone_json=results/partg_notsure_zone.json.
-    def __init__(self, models_dir=os.path.join(HERE, "models"), prefix="ecg_parth1",
-                 cutoff_json=os.path.join(HERE, "results", "parth1_cutoff.json"), model_name="Part H + TTA",
+    # Final model: Part H2 + TTA (D30). Older models: prefix="ecg_parth1" + results/parth1_cutoff.json (H1),
+    # or prefix="ecg_partg" + results/partg_cutoff.json + model_name="Part G" (Part G).
+    def __init__(self, models_dir=os.path.join(HERE, "models"), prefix="ecg_parth2",
+                 cutoff_json=os.path.join(HERE, "results", "parth2_cutoff.json"), model_name="Part H + TTA",
                  folds=None, tta=None, device="cpu",
-                 zone_json=os.path.join(HERE, "results", "parth1_notsure_zone.json")):
+                 zone_json=os.path.join(HERE, "results", "parth2_notsure_zone.json")):
         self.cutoff, tta_from_file, self.model_name = read_cutoff(cutoff_json, model_name)
         self.tta = tta_from_file if tta is None else tta
         self.zone = read_zone(zone_json, self.cutoff)
