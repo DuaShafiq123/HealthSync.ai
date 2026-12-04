@@ -118,12 +118,20 @@ def skin_mean(frame, box):
 
 # ---------------- oximeter (optional) ----------------
 def parse_bpm(line):
-    """Reads a heart rate from one line sent by the oximeter.
-    Works for lines like 'BPM:72', 'HR=72', 'pulse 72' or just '72'.
-    If your oximeter sends something else (e.g. '98,72'), change this function."""
-    m = re.search(r"(?:bpm|hr|pulse)\D*(\d{2,3}(?:\.\d+)?)", line, re.I)
+    """Reads the heart rate from one line sent by our ESP32 + MAX30102 oximeter.
+    Expected line (once per second):
+        IR=123456 RED=98765 finger=1 BPM=72 HRvalid=1 SpO2=97 O2valid=1
+    Returns None when there is no finger or the reading is not valid."""
+    fields = dict(re.findall(r"(\w+)=(-?\d+(?:\.\d+)?)", line))
+    if "BPM" in fields:
+        if fields.get("finger") == "0" or fields.get("HRvalid") == "0":
+            return None
+        v = float(fields["BPM"])
+        return v if 30 <= v <= 220 else None
+    # other simple formats: 'BPM: 72', 'HR 72' or a line with just '72'
+    m = re.search(r"(?:bpm|hr|pulse)\s*[:=]?\s*(\d{2,3}(?:\.\d+)?)\b", line, re.I)
     if not m:
-        m = re.search(r"(\d{2,3}(?:\.\d+)?)", line)
+        m = re.fullmatch(r"\s*(\d{2,3}(?:\.\d+)?)\s*", line)
     if m:
         v = float(m.group(1))
         if 30 <= v <= 220:
@@ -134,7 +142,11 @@ def parse_bpm(line):
 class OximeterReader:
     def __init__(self, port, baud):
         import serial   # pip install pyserial
-        self.ser = serial.Serial(port, baud, timeout=1)
+        self.ser = serial.Serial()
+        self.ser.port, self.ser.baudrate, self.ser.timeout = port, baud, 1
+        self.ser.dtr = False   # try not to restart the ESP32 when the port opens
+        self.ser.rts = False
+        self.ser.open()
         self.bpm = None
         self.last_time = 0.0
         threading.Thread(target=self._run, daemon=True).start()

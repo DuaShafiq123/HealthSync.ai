@@ -17,3 +17,4 @@ PreprocessedData/
 
 # Trained PhysNet model files (D-26): keep on the laptop, too big for Git
 *.pth
+hr_module/recordings/
