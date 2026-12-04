@@ -530,6 +530,17 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
   (machine text: normal, no doctor label) 0.42: was NOT SURE, is now ABNORMAL. Do not use it as a "not sure" example.
 - App: `ecg_predict.py` reads the file automatically (no code change).
 
+### D38 - "ECG lines not clear" check: blurry photos get RETAKE (4 Dec 2026)
+- Why: a blurry laptop-camera photo of a phone screen showing an ECG photo (lines barely visible) got ABNORMAL 79%.
+  The D32/D34 checks let it through because the grid and white paper were there.
+- How (app only, crop unchanged): `sharpness` = variance of the Laplacian of the grey 320x576 crop. Below
+  `MIN_SHARPNESS = 150` the photo is not read: RETAKE with its own message ("The ECG lines in this photo are not
+  clear enough to read ... photo of a screen ..."). The photo preview says "ECG lines not clear (blurry photo)".
+- Measured: that blurry photo 38. Real ECG pictures (80 test photos, 21 raw iPhone photos, 18 doctor photos,
+  7 demo photos and the train prints): lowest 420, all still accepted. Blurring good photos: light blur (sigma about
+  1 per 1500 px) still accepted (lowest 173); stronger blur (sigma 2+) stopped 13 of 16. Demo answers unchanged.
+- Limit: the line 150 was chosen on these same pictures (no separate test set), and only one real bad photo was seen.
+
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?

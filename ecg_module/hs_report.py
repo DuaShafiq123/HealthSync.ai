@@ -9,7 +9,44 @@ from PIL import Image
 
 TEAL = (15, 82, 87)
 TEAL_LIGHT = (227, 250, 248)
-RESULT_COLOURS = {"NORMAL": (22, 130, 70), "ABNORMAL": (217, 95, 70), "NOT SURE": (190, 120, 20), "RETAKE": (110, 110, 110)}
+RESULT_COLOURS = {"NORMAL": (22, 130, 70), "ABNORMAL": (200, 50, 55), "NOT SURE": (190, 120, 20), "RETAKE": (110, 110, 110)}
+
+
+EMERGENCY_TEXT = ("If you have chest pain, trouble breathing, or you faint, "
+                  "go to the nearest emergency department now.")
+
+
+def next_step_text(check):
+    """What the patient should do next, from the AI result and the doctor's review (shown in the app and the PDF)."""
+    result, decision = check.get("result"), check.get("review_decision")
+    if not decision:
+        return {"ABNORMAL": "A doctor will review this result. Please also book a visit with a doctor soon "
+                            "and take this report with you.",
+                "NOT SURE": "A doctor will review this result. The AI was not sure, so please show this ECG to a doctor.",
+                }.get(result, "A doctor will review this result. No urgent action is needed from this result.")
+    if decision == "Agree with AI":
+        return {"ABNORMAL": "Your doctor agrees there are signs of a heart problem. Please book a visit with a "
+                            "heart doctor (cardiologist) soon and take this report with you.",
+                "NOT SURE": "Your doctor agrees this ECG needs a closer look. Please book a visit with a doctor.",
+                }.get(result, "Your doctor agrees your ECG looks normal. No action is needed now. "
+                              "See a doctor if you feel unwell.")
+    return {"Disagree - looks normal": "Your doctor checked your ECG and it looks normal. No action is needed now. "
+                                       "See a doctor if you feel unwell.",
+            "Disagree - looks abnormal": "Your doctor found signs of a heart problem. Please book a visit with a "
+                                         "heart doctor (cardiologist) soon and take this report with you.",
+            "Repeat the ECG": "Your doctor asks for a new ECG. Please get a new ECG done at a clinic and upload "
+                              "a clear photo of it.",
+            "Refer to cardiologist": "Please book an appointment with a heart doctor (cardiologist) and take this "
+                                     "report with you.",
+            }.get(decision, "Please follow your doctor's advice.")
+
+
+def needs_emergency_note(check):
+    """The emergency line is shown for abnormal results, unless the doctor has said the ECG looks normal."""
+    decision = check.get("review_decision")
+    if decision in ("Disagree - looks abnormal", "Refer to cardiologist"):
+        return True
+    return check.get("result") == "ABNORMAL" and decision != "Disagree - looks normal"
 
 
 def _safe(text):
@@ -124,6 +161,23 @@ def check_report_pdf(check, model_name):
     else:
         pdf.cell(0, 6, "Not reviewed by a doctor yet.")
         pdf.ln(6)
+
+    # what to do next
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_x(12)
+    pdf.cell(0, 7, "What to do next")
+    pdf.ln(8)
+    pdf.set_font("Helvetica", "", 11)
+    pdf.set_x(12)
+    pdf.multi_cell(180, 6, _safe(next_step_text(check)), align="L")
+    if needs_emergency_note(check):
+        pdf.ln(1)
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.set_text_color(200, 50, 55)
+        pdf.set_x(12)
+        pdf.multi_cell(180, 6, _safe(EMERGENCY_TEXT), align="L")
+        pdf.set_text_color(0, 0, 0)
 
     # footer note
     pdf.ln(6)

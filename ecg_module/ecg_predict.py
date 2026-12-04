@@ -8,7 +8,7 @@ Same steps as the training notebooks (Part D/F/G/H):
 Decision rules (D10, D19, D25):
     - Abnormal if the averaged "abnormal" probability >= the cut-off chosen on VALIDATION data
       (results/partg_cutoff.json for Part G).
-    - RETAKE if the ECG grid can not be found in the photo.
+    - RETAKE if the ECG grid can not be found in the photo, or the ECG lines are not clear (blurry, D38).
     - NOT SURE if the abnormal probability is inside the not-sure zone (D28 file for the model in use, e.g.
       results/parth3_notsure_zone.json). Without that file, the old D10 rule is used (probability 0.40 to 0.60).
     - Several photos of the same ECG: the photos with a grid are averaged (D32).
@@ -176,14 +176,44 @@ def paper_share(crop_rgb):
     return float(((hsv[..., 2] > 150) & (hsv[..., 1] < 90)).mean())
 
 
-def prepare(img_rgb):
-    """Grid crop and resize, as in the notebooks. Returns (crop 320x576 RGB, grid_found).
-    grid_found is False also when the picture does not look like an ECG photo (D32, D33): then the app asks
-    for a new photo instead of giving an answer."""
+MIN_SHARPNESS = 150      # D38: lowest of 186 real ECG pictures 420 (a test photo); the blurry photo of a phone screen 38
+
+
+def sharpness(crop_rgb):
+    """D38: how sharp the ECG lines are (variance of the Laplacian on the 320x576 crop, grey).
+    Blurry, far-away or faint pictures (e.g. a photo of a phone screen) get a low value."""
+    grey = cv2.cvtColor(cv2.resize(crop_rgb, (IMG_W, IMG_H), interpolation=cv2.INTER_AREA), cv2.COLOR_RGB2GRAY)
+    return float(cv2.Laplacian(grey.astype(np.float32), cv2.CV_32F).var())
+
+
+def photo_check(img_rgb):
+    """Grid crop and resize, as in the notebooks, plus the app-only photo checks.
+    Returns (crop 320x576 RGB, usable, problem) with problem "" (usable), "not_ecg" (D32, D34: not an ECG photo
+    or no grid) or "blurry" (D38: the ECG lines are not clear). The model is never asked about an unusable photo."""
     grid, found = crop_grid(img_rgb)
-    if found and (looks_like_no_ecg(img_rgb) or paper_share(grid) < MIN_PAPER_SHARE):
-        found = False
-    return cv2.resize(grid, (IMG_W, IMG_H), interpolation=cv2.INTER_AREA), found
+    crop = cv2.resize(grid, (IMG_W, IMG_H), interpolation=cv2.INTER_AREA)
+    if not found or looks_like_no_ecg(img_rgb) or paper_share(grid) < MIN_PAPER_SHARE:
+        return crop, False, "not_ecg"
+    if sharpness(crop) < MIN_SHARPNESS:
+        return crop, False, "blurry"
+    return crop, True, ""
+
+
+def prepare(img_rgb):
+    """Returns (crop 320x576 RGB, usable). usable is False when the picture does not look like an ECG photo
+    (D32, D34) or its ECG lines are not clear (D38): then the app asks for a new photo instead of giving an answer."""
+    crop, usable, _ = photo_check(img_rgb)
+    return crop, usable
+
+
+RETAKE_MESSAGES = {
+    "not_ecg": "This does not look like a photo of a paper ECG, or the ECG grid was not found. "
+               "Please take a new photo of the ECG paper: paper flat, good light, phone held sideways, "
+               "the whole grid in the picture.",
+    "blurry": "The ECG lines in this photo are not clear enough to read (the photo is blurry, taken from too far, "
+              "or is a photo of a screen). Please take a new, sharp photo of the ECG paper itself: paper flat, "
+              "good light, phone held steady and close, the whole grid in the picture.",
+}
 
 
 def tta_transform(version):
@@ -273,13 +303,15 @@ class ECGPredictor:
         return f"model only {max(p, 1 - p):.0%} sure"
 
     def predict_photo(self, img_rgb):
-        crop, found = prepare(img_rgb)
+        crop, found, problem = photo_check(img_rgb)
         p, p4 = self.predict_crop(crop)
         unsure = self.not_sure(p)
-        retake = not found                          # a new photo is needed only when the ECG grid is not found
-        reason = "not an ECG photo, or ECG grid not found" if not found else (self.not_sure_text(p) if unsure else "")
+        retake = not found                          # a new photo is needed: not an ECG / no grid, or blurry (D38)
+        reason = ({"not_ecg": "not an ECG photo, or ECG grid not found",
+                   "blurry": "ECG lines not clear (blurry photo)"}[problem] if not found
+                  else (self.not_sure_text(p) if unsure else ""))
         return {"p_abnormal": p, "p4": p4, "grid_found": found, "retake": retake, "unsure": unsure,
-                "reason": reason, "crop": crop}
+                "reason": reason, "problem": problem, "crop": crop}
 
     def decide(self, photo_results):
         """Combine one or more photos of the SAME ECG into one answer (D32).
@@ -287,10 +319,9 @@ class ECGPredictor:
         NOT SURE: the average is in the not-sure zone (the numbers are still shown); else NORMAL or ABNORMAL."""
         good = [r for r in photo_results if r["grid_found"]]
         if not good:
+            blurry = any(r.get("problem") == "blurry" for r in photo_results)
             return {"result": "RETAKE", "n_used": 0,
-                    "message": "This does not look like a photo of a paper ECG, or the ECG grid was not found. "
-                               "Please take a new photo of the ECG paper: paper flat, good light, phone held "
-                               "sideways, the whole grid in the picture."}
+                    "message": RETAKE_MESSAGES["blurry" if blurry else "not_ecg"]}
         p = float(np.mean([r["p_abnormal"] for r in good]))
         p4 = np.mean([r["p4"] for r in good], axis=0)
         groups = {CLASS_NAMES[c]: float(v) for c, v in zip(CLASSES, p4)}
