@@ -32,11 +32,13 @@ st.markdown("""
 <style>
 html, body, [class*="css"], .stApp, .stMarkdown, button, input, textarea, select { font-family: 'Figtree', system-ui, sans-serif !important; }
 .stApp {
-  background:
-    radial-gradient(circle at 6% 4%, #1FA6A0 0, #1FA6A0 14%, transparent 14.2%),
-    radial-gradient(circle at 98% 70%, #2C7DA0 0, #2C7DA0 11%, transparent 11.2%),
-    radial-gradient(circle at 92% 6%, rgba(242,184,128,0.85) 0, rgba(242,184,128,0.85) 6%, transparent 6.2%),
-    #0F5257;
+  background-color: #0F5257;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px),
+    linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+  background-size: 110px 110px, 110px 110px, 22px 22px, 22px 22px;
   background-attachment: fixed;
   color: #FFFFFF;
 }
@@ -212,17 +214,8 @@ def review_badge(check):
 
 
 # ------------------------------------------------------------------ login / sign up
-# Login page look (option C): ECG paper grid instead of the circles, a peach heartbeat line, and the 3 steps.
-LOGIN_STYLE = """<style>
-.stApp {
-  background-color: #0F5257 !important;
-  background-image:
-    linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px),
-    linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px) !important;
-  background-size: 110px 110px, 110px 110px, 22px 22px, 22px 22px !important;
-}
+# Look (option C): ECG paper grid on every page (in the main style), a peach heartbeat line, and the 3 steps.
+STEPS_STYLE = """<style>
 .hs-steps { display: flex; align-items: stretch; gap: 10px; margin: 22px 0 6px; }
 .hs-step { flex: 1; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); border-radius: 18px;
   padding: 14px 10px; text-align: center; backdrop-filter: blur(10px); }
@@ -258,7 +251,7 @@ def login_steps():
 
 
 def page_login():
-    st.markdown(LOGIN_STYLE, unsafe_allow_html=True)
+    st.markdown(STEPS_STYLE, unsafe_allow_html=True)
     st.write("")
     left, right = st.columns([1.1, 1], gap="large")
     with left:
@@ -312,9 +305,12 @@ def page_patient_home():
     st.write("")
     with card():
         st.markdown('<div class="hs-kicker">ECG PHOTO CHECK</div>', unsafe_allow_html=True)
-        st.markdown(ECG_LINE, unsafe_allow_html=True)
+        st.markdown(ECG_LINE_PEACH, unsafe_allow_html=True)
         if st.button("📷  Check a new ECG photo", width="stretch"):
             st.switch_page(PAGES["new"])
+    if not checks:
+        st.markdown(STEPS_STYLE + '<div class="hs-kicker" style="margin-top:18px">HOW IT WORKS</div>' + login_steps(),
+                    unsafe_allow_html=True)
     if checks:
         last = checks[0]
         with card():
