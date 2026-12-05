@@ -24,7 +24,7 @@ APP_NAME = "HealthSync"
 MODEL_NAME = "Part H3 + TTA (D36)"
 
 st.set_page_config(page_title=f"{APP_NAME} - ECG photo check", page_icon="🫀", layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")   # auto: menu open on a laptop, closed on a phone (open it with »)
 
 # ------------------------------------------------------------------ Glass Teal style
 st.markdown("""
@@ -87,6 +87,9 @@ h1, h2, h3, h4, p, label, span, li, .stMarkdown { color: #FFFFFF; }
 [data-testid="stTextInputRootElement"] button { background: transparent !important; }
 [data-testid="stTextInputRootElement"] button, [data-testid="stTextInputRootElement"] button * { color: #0F5257 !important; fill: #0F5257 !important; opacity: 1 !important; }
 input::-ms-reveal, input::-ms-clear { display: none !important; }
+@media (max-width: 640px) {   /* phones: room at the top for the white menu button */
+  .block-container, [data-testid="stMainBlockContainer"] { padding-top: 4.2rem !important; }
+}
 [data-testid="stFileUploaderDropzone"] { background: rgba(255,255,255,0.12); border: 1px dashed rgba(255,255,255,0.5); border-radius: 20px; }
 [data-testid="stMetric"] { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.32); border-radius: 22px; padding: 14px 18px; }
 [data-testid="stMetricValue"], [data-testid="stMetricLabel"] p { color: #FFFFFF !important; }
@@ -319,6 +322,15 @@ def page_patient_home():
             next_step_box(last)
 
 
+def on_phone():
+    """True when the app is opened in a phone or tablet browser (from the browser's User-Agent)."""
+    try:
+        agent = (st.context.headers.get("User-Agent") or "").lower()
+    except Exception:
+        return False
+    return any(k in agent for k in ("android", "iphone", "ipad", "mobile"))
+
+
 def page_new_check():
     user = st.session_state.user
     predictor = get_predictor()
@@ -328,9 +340,16 @@ def page_new_check():
                     "- Hold the phone **sideways** so the whole ECG grid is in the photo.\n"
                     "- 2 or 3 photos of the same ECG give a safer answer.\n"
                     "- Turn each photo until the writing on the paper reads normally.")
+    phone = on_phone()
+    if phone:
+        st.markdown('<div class="hs-next" style="margin-top:0"><div class="hs-next-t">On a phone</div>'
+                    '<div class="hs-next-x">Tap <b>Upload</b>, then choose <b>Camera</b> (or <b>Take photo</b>) '
+                    'to take the photo with your phone camera. Hold the phone sideways.</div></div>',
+                    unsafe_allow_html=True)
     files = st.file_uploader("Photos of ONE paper ECG (1 to 3)", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
     camera = None
-    if st.toggle("Use this computer's camera instead"):
+    # the in-app camera needs a secure (https) link on phones, so phones use their own camera app via Upload
+    if not phone and st.toggle("Use this computer's camera instead"):
         camera = st.camera_input("Take a photo of the ECG paper")
     sources = [(f.name, f.getvalue()) for f in (files or [])[:3]]
     if camera is not None:
