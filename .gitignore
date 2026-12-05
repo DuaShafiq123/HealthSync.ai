@@ -20,3 +20,4 @@ PreprocessedData/
 ecg_module/data/
 ecg_module/models/
 ecg_module/.venv-ecg/
+hr_module/recordings/
