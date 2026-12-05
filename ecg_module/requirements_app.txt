@@ -1,10 +1,11 @@
-# HealthSync ECG app (healthsync_app.py) - Python 3.14, versions used on Dua's laptop (4 Dec 2026)
+# HealthSync ECG app (healthsync_app.py) - Python 3.11 or newer (64-bit).
+# Tested on Python 3.14 (Dua's laptop) and Python 3.11 (Abeera's PC), 4 Dec 2026.
 # Install torch and torchvision first (CPU build), see RUN_APP.md:
 #   pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
 streamlit==1.68.0
 altair==6.3.0
 pandas==3.1.2
-numpy==2.5.4
+numpy>=2.4,<3            # 2.5.x needs Python 3.12+; Python 3.11 gets 2.4.6 (tested)
 pillow==13.0.0
 opencv-python==4.14.0.94
 fpdf2==2.9.0

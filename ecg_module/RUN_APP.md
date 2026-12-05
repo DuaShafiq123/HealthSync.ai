@@ -28,7 +28,7 @@ The cut-off and the not-sure zone (`results\parth3_cutoff.json`, `results\parth3
 
 ## 3. Make the Python environment (once)
 
-Python 3.14 (64-bit). In `ecg_module`:
+Python 3.11 or newer (64-bit); tested on 3.14 and 3.11. In `ecg_module`:
 
 ```powershell
 python -m venv .venv-ecg
