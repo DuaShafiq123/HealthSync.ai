@@ -461,6 +461,7 @@
   .pvisit .top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
   .pvisit b { display: block; color: var(--ink); font-size: 15px; margin: 4px 0; }
   .pvisit ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+  .manform { background: #fff; border-radius: 18px; padding: 14px 16px 6px; margin-top: 12px; color: var(--ink); }
   .regchecks { background: var(--soft); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; margin-top: 10px; }
 </style>
 </head>
@@ -738,7 +739,16 @@
           <div class="ckhead"><span class="ckicon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span>
             <div><h2>Heart rate from the face</h2><p>The camera reads the pulse from small colour changes in the skin. About a minute.</p></div></div>
           <div id="hrIdle"><ul class="cklist"><li>Light in front of the face, no window behind</li><li>Patient sits still and looks at the camera</li><li>No talking during the check</li></ul>
-            <button class="primary" id="hrStart">Start the heart-rate check</button><span class="err" id="hrErr"></span></div>
+            <div class="actions"><button class="primary" id="hrStart">Start the heart-rate check</button>
+              <button class="small quiet" id="hrManBtn">Enter manually</button><span class="err" id="hrErr"></span></div></div>
+          <div class="hidden manform" id="hrMan">
+            <div class="row">
+              <div><label for="hrManBpm">Heart rate (BPM)</label><input id="hrManBpm" type="number" min="20" max="250" inputmode="numeric"></div>
+              <div><label for="hrManSrc">Measured with</label><select id="hrManSrc"><option>Pulse oximeter</option><option>Pulse by hand</option><option>BP machine</option><option>Other</option></select></div>
+            </div>
+            <label for="hrManNote">Note (optional)</label><input id="hrManNote" maxlength="300" placeholder="e.g. after resting 5 minutes">
+            <div class="actions"><button class="primary" id="hrManSave">Save reading</button><button class="small quiet" id="hrManCancel">Cancel</button><span class="err" id="hrManErr"></span></div>
+          </div>
           <div class="hidden" id="hrLive">
             <div class="hrcam"><video id="hrVideo" playsinline muted></video><canvas id="hrOverlay"></canvas>
               <div class="hrbadge"><b id="hrBpm">--</b><span>BPM</span></div></div>
@@ -759,7 +769,16 @@
           <div class="ecgthumbs" id="ecgThumbs"></div>
           <div class="actions" style="margin-top:10px"><label for="ecgRotate" style="margin:0">Turn</label>
             <select id="ecgRotate" style="width:auto"><option value="0">as taken</option><option value="90">90° right</option><option value="180">180°</option><option value="270">90° left</option></select>
-            <button class="primary" id="ecgRun" disabled>Read the ECG</button><span class="err" id="ecgErr"></span></div>
+            <button class="primary" id="ecgRun" disabled>Read the ECG</button>
+            <button class="small quiet" id="ecgManBtn">Enter manually</button><span class="err" id="ecgErr"></span></div>
+          <div class="hidden manform" id="ecgMan">
+            <div class="row">
+              <div><label for="ecgManRes">Result</label><select id="ecgManRes"><option value="NORMAL">Normal</option><option value="ABNORMAL">Abnormal</option><option value="NOT SURE">Not sure</option></select></div>
+              <div><label for="ecgManSrc">From</label><select id="ecgManSrc"><option>ECG machine printout</option><option>Read by a doctor</option><option>Other</option></select></div>
+            </div>
+            <label for="ecgManFind">Finding (optional)</label><input id="ecgManFind" maxlength="300" placeholder="e.g. sinus rhythm, rate 78">
+            <div class="actions"><button class="primary" id="ecgManSave">Save result</button><button class="small quiet" id="ecgManCancel">Cancel</button><span class="err" id="ecgManErr"></span></div>
+          </div>
           <div class="hidden ckresult" id="ecgResult"></div>
         </div>
       </div>
@@ -1598,6 +1617,8 @@ const ageSex = p => [p.age != null ? `${p.age} y` : null, SEX[p.sex]].filter(Boo
 function checkLine(c) {
   if (!c) return "";
   const r = c.result;
+  if (r.manual) return c.kind === "heart_rate" ? `Heart rate ${r.bpm} BPM, entered (${r.source.toLowerCase()})`
+    : `ECG ${ECG_WORD[r.result] || r.result}, entered (${r.source.toLowerCase()})`;
   return c.kind === "heart_rate" ? `Heart rate ${r.bpm} BPM, ${r.verdict === "Reliable" ? "reliable" : "retake"}`
     : `ECG ${ECG_WORD[r.result] || r.result}`;
 }
@@ -1647,7 +1668,7 @@ async function openPatient(id) {
   $("ptMeta").textContent = [p.mrn, ageSex(p), p.phone].filter(Boolean).join(", ");
   for (const id of ["hrResult", "ecgResult"]) $(id).classList.add("hidden");
   $("hrIdle").classList.remove("hidden"); $("hrLive").classList.add("hidden"); $("hrErr").textContent = "";
-  resetEcg();
+  resetEcg(); manClose();
   const canCheck = can("checks");
   for (const id of ["hrTile", "ecgTile"]) $(id).classList.toggle("hidden", !canCheck);
   const st = await api("/api/checks/status").catch(() => null);
@@ -1665,7 +1686,7 @@ function renderChecks(list) {
     row.append(el("span", c.kind === "heart_rate" ? "HR" : "ECG", `ico ${c.kind === "heart_rate" ? "hr" : "ecg"}`));
     const d = el("div");
     d.append(el("b", checkLine(c)));
-    const extra = c.kind === "heart_rate" ? `trust ${r.trust}/100` : (r.likely_group ? `most like: ${r.likely_group}` : (r.p_abnormal != null ? `chance of abnormal ${Math.round(r.p_abnormal * 100)}%` : ""));
+    const extra = r.manual ? [r.finding, r.note].filter(Boolean).join(", ") : c.kind === "heart_rate" ? `trust ${r.trust}/100` : (r.likely_group ? `most like: ${r.likely_group}` : (r.p_abnormal != null ? `chance of abnormal ${Math.round(r.p_abnormal * 100)}%` : ""));
     d.append(el("small", [when(c.created_at), c.taken_by, extra].filter(Boolean).join(", ")));
     row.append(d); return row; }));
 }
@@ -1771,6 +1792,31 @@ function hrShowResult(r, saved, pid) {
   box.append(el("div", `Trust ${r.trust}/100, ${r.readings} readings${r.band ? `, ${r.band}` : ""}. ${saved ? "Saved to the patient's checks." : "Not saved."}`, "meta"));
   if (saved && pid === patient?.id) api(`/api/patients/${pid}`).then(p => { patient = p; renderChecks(p.checks); }).catch(() => {});
 }
+
+// readings typed in by staff
+function manClose() {
+  for (const id of ["hrMan", "ecgMan"]) $(id).classList.add("hidden");
+  for (const id of ["hrManBpm", "hrManNote", "ecgManFind"]) $(id).value = "";
+  for (const id of ["hrManErr", "ecgManErr"]) $(id).textContent = "";
+}
+$("hrManBtn").onclick = () => { hrCleanup(); manClose(); $("hrResult").classList.add("hidden"); $("hrMan").classList.remove("hidden"); $("hrManBpm").focus(); };
+$("ecgManBtn").onclick = () => { manClose(); $("ecgResult").classList.add("hidden"); $("ecgMan").classList.remove("hidden"); };
+$("hrManCancel").onclick = $("ecgManCancel").onclick = manClose;
+async function saveManual(body, errId) {
+  const pid = patient.id;
+  try {
+    await api(`/api/patients/${pid}/checks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    manClose(); toast("Saved to the patient's checks");
+    const p = await api(`/api/patients/${pid}`); if (pid === patient?.id) { patient = p; renderChecks(p.checks); }
+  } catch (e) { $(errId).textContent = e.message; }
+}
+$("hrManSave").onclick = () => {
+  const bpm = Number($("hrManBpm").value);
+  if (!$("hrManBpm").value || bpm < 20 || bpm > 250) { $("hrManErr").textContent = "Enter a heart rate between 20 and 250."; return; }
+  saveManual({ kind: "heart_rate", bpm: Math.round(bpm), source: $("hrManSrc").value, note: $("hrManNote").value.trim() || null }, "hrManErr");
+};
+$("ecgManSave").onclick = () => saveManual({ kind: "ecg", result: $("ecgManRes").value, source: $("ecgManSrc").value,
+  finding: $("ecgManFind").value.trim() || null }, "ecgManErr");
 
 // ECG photo
 function resetEcg() {

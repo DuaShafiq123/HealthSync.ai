@@ -31,6 +31,18 @@ class PatientIn(Patient):
     mrn: Optional[str] = None
 
 
+class ManualCheck(BaseModel):
+    """A reading typed in by staff: a heart rate from an oximeter or by hand, or an ECG result read from
+    the machine's printout. Saved next to the camera and model results, marked as entered."""
+    model_config = ConfigDict(str_strip_whitespace=True)
+    kind: Literal["heart_rate", "ecg"]
+    bpm: Optional[int] = Field(default=None, ge=20, le=250)
+    result: Optional[Literal["NORMAL", "ABNORMAL", "NOT SURE"]] = None
+    finding: Optional[str] = Field(default=None, max_length=300)    # e.g. "sinus tachycardia" from the printout
+    source: str = Field(min_length=1, max_length=60)                # oximeter, pulse by hand, ECG machine ...
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
 class ConsentIn(BaseModel):
     """What the patient (or their guardian) agreed to, after the consent text was read to them."""
     recording: bool = Field(description="Record the conversation and have an AI write the draft note")

@@ -131,3 +131,21 @@ def test_hr_socket_needs_the_checks_permission(hospital):
             assert False, "admin should be refused"
         except Exception as e:                                          # closed with 4403
             assert "4403" in str(e) or getattr(e, "code", None) == 4403
+
+
+def test_staff_enter_readings_by_hand(hospital):
+    nurse = hospital["nurse"]
+    pid = nurse.post("/api/patients", json=NEW).json()["id"]
+    r = nurse.post(f"/api/patients/{pid}/checks", json={"kind": "heart_rate", "bpm": 72, "source": "oximeter"})
+    assert r.status_code == 200 and r.json()["result"]["manual"] and r.json()["result"]["bpm"] == 72
+    r = nurse.post(f"/api/patients/{pid}/checks", json={"kind": "ecg", "result": "ABNORMAL",
+                                                       "finding": "ST elevation in V2-V4", "source": "ECG machine"})
+    assert r.status_code == 200
+    assert nurse.post(f"/api/patients/{pid}/checks", json={"kind": "heart_rate", "bpm": 900, "source": "x"}).status_code == 422
+    assert nurse.post(f"/api/patients/{pid}/checks", json={"kind": "heart_rate", "source": "oximeter"}).status_code == 400
+    assert nurse.post(f"/api/patients/{pid}/checks", json={"kind": "ecg", "source": "ECG machine"}).status_code == 400
+    assert hospital["admin"].post(f"/api/patients/{pid}/checks",
+                                  json={"kind": "heart_rate", "bpm": 70, "source": "oximeter"}).status_code == 403
+    kinds = [(c["kind"], c["result"].get("manual")) for c in nurse.get(f"/api/patients/{pid}").json()["checks"]]
+    assert kinds == [("ecg", True), ("heart_rate", True)]
+    assert ("nurse", "manual_check") in actions(hospital["admin"])

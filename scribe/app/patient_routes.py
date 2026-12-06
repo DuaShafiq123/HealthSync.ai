@@ -13,7 +13,7 @@ from typing import Callable, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 
-from .models import PatientIn, SessionView
+from .models import ManualCheck, PatientIn, SessionView
 from .patients import PatientError, PatientStore
 from .store import Store
 from .vitals import EcgService, HeartRateCheck, VitalsUnavailable, decode_frame, hr_available, hr_next_text
@@ -111,6 +111,25 @@ def register(app: FastAPI, *, store: Store, auth, need: Callable, audit: Callabl
                            "department": s.department, "approved_at": s.approved_at,
                            "summary": visit_summary(s) if show else None})
         return {**p, "checks": patients.checks(pid), "visits": visits}
+
+    @app.post("/api/patients/{pid}/checks")
+    def manual_check(pid: str, body: ManualCheck, request: Request) -> dict:
+        """A reading typed in by staff (oximeter, pulse by hand, the ECG machine's printout)."""
+        pr = need(request, "checks")
+        must(pid)
+        if body.kind == "heart_rate":
+            if body.bpm is None:
+                raise HTTPException(400, "Enter the heart rate in beats per minute")
+            result = {"bpm": body.bpm, "verdict": "Entered", "manual": True, "source": body.source,
+                      "note": body.note, "next": hr_next_text({"verdict": "Reliable", "bpm": body.bpm})}
+        else:
+            if body.result is None:
+                raise HTTPException(400, "Choose the ECG result")
+            result = {"result": body.result, "finding": body.finding, "manual": True, "source": body.source,
+                      "note": body.note}
+        saved = patients.add_check(pid, body.kind, result, pr.name or "open", pr.id)
+        audit(request, "manual_check", detail=f"patient {pid}: {body.kind} entered")
+        return saved
 
     @app.post("/api/patients/{pid}/ecg")
     async def ecg_check(pid: str, request: Request, photos: list[UploadFile] = File(...),
