@@ -541,6 +541,34 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
   1 per 1500 px) still accepted (lowest 173); stronger blur (sigma 2+) stopped 13 of 16. Demo answers unchanged.
 - Limit: the line 150 was chosen on these same pictures (no separate test set), and only one real bad photo was seen.
 
+### D39 - Jury points: camera text, "why here?", face check, live-person checks, equal dashboard (6 Dec 2026)
+- Camera text: the ECG page switch now says "Switch to camera" (not "this computer's camera"). The app is phone-first;
+  on a phone the Upload button opens the phone's own back camera (sharp, focused, not mirrored).
+- "Show where the AI looked" now also says WHERE in words (`hs_explain.focus_reason`): which heart line and which
+  quarter of it glows; on the standard 4-row layout (3 rows of 4 leads + rhythm strip) the usual lead name and the side
+  of the heart it looks at (fixed textbook table, no model writes these words); and a focus check: if less than half
+  of the glow is on the heart-line rows (writing box, margins, shadow) the app warns. Grad-CAM shows where, not why,
+  and the app says so. Lead names assume the photo is turned the right way. Tested on 4 saved crops: correct row
+  found; a partial crop (3 rows) gets no lead names; glow put on the margin gets the warning.
+- Face check for heart rate (`hs_guard.py`, new table `face_codes`): the first good heart-rate check of an account
+  saves a face code (SFace, 128 numbers, no picture). Later checks only run if the face matches (cosine >= 0.363,
+  OpenCV model notes), only one face may be in the picture, and the face is re-checked every second during the
+  measurement (3 misses in a row stop it). A stopped check saves nothing. A doctor can reset the face code
+  (Patients page). Why: before this, anyone in front of the webcam was saved into the logged-in patient's history.
+- Live-person checks: (1) random head turns (2 or 3 steps, left/right in random order) before measuring - a photo
+  cannot move and a recorded video cannot know the order; (2) background check - the face signal must be at least
+  20 points (0-100) stronger than the same signal on two patches beside the face, and must not "beat" together with
+  them; more than 35% bad background checks -> stopped. Simulation (test face image, 30 fps, noise): live face
+  passed 0 bad checks; a still photo got "Reliable, trust 37-47" from the engine alone but was stopped by the
+  background check and by the head-turn step. Not a guarantee: a live video call or a very good replay of the same
+  person could still pass; FYP-II can add a trained anti-spoofing model (e.g. MiniFASNet).
+- hr_module/hr_engine.py is NOT changed. Each check has an on/off switch at the top of `hs_guard.py`. If the face
+  model files (ecg_module/models/face/) are missing, the face and head-turn steps are skipped.
+- Dashboard: the top card is now "What would you like to check today?" with equal cards (ECG photo, Heart rate),
+  same blue buttons; more checks (eyelid, mouth, voice) can be added as more cards.
+- Limit: head-turn direction and face matching were tested on a still test image and in code only, not yet with a
+  real person on the laptop webcam. Test once: if "turn LEFT" accepts a right turn, set TURN_SIGN = -1.
+
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?
 - [x] Check Grad-CAM: does the model look at the heart waves?
@@ -567,3 +595,4 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
 - [x] Run `ecg_part_g_notsure_zone.ipynb` on Kaggle and fill in D28 results (done for Part G).
 - [x] Choose the not-sure zone for the final model (H3 + TTA, D36), D28 rule: D37.
 - [x] Run `ecg_part_h3.ipynb` on Kaggle (D31), then apply the D31 rule (H3 or H2): H3 (D36).
+- [ ] Test the D39 face check and head turns live on the laptop webcam (2 people, 1 photo, 1 phone video).

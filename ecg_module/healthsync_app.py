@@ -34,6 +34,7 @@ HR_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HR_DIR)
 try:
     from hr_engine import HeartRateEngine, Measurement
+    import hs_guard                    # face check + live-person checks around the heart-rate test (6 Dec 2026)
     HR_READY = True
 except Exception as hr_error:          # hr_module missing: the ECG part still works
     HR_READY, HR_ERROR = False, str(hr_error)
@@ -112,10 +113,11 @@ def group_chart(groups):
 
 @st.cache_data(show_spinner="Finding where the AI looked...", max_entries=64)
 def focus_picture(crop_path, result):
-    """The ECG grid with a glow where the AI looked (Grad-CAM, see hs_explain.py). Kept in memory after the first time."""
+    """The ECG grid with a glow where the AI looked (Grad-CAM, see hs_explain.py), plus the reason in simple words
+    (which heart line / lead, and a focus check). Kept in memory after the first time."""
     from PIL import Image
     crop = np.asarray(Image.open(crop_path).convert("RGB"))
-    return hs_explain.explain(get_predictor(), crop, result)
+    return hs_explain.explain_with_reason(get_predictor(), crop, result)
 
 
 FOCUS_NOTE = ("The glow shows the parts of the ECG that mattered most for the AI's answer (Grad-CAM). "
@@ -126,7 +128,11 @@ def ai_focus(check, key, default_picture=None):
     """Switch + picture: the ECG as it is, or with the glow where the AI looked."""
     on = st.toggle("🔍  Show where the AI looked", key=key)
     if on:
-        st.image(focus_picture(check["crop_path"], check["result"]), width="stretch")
+        picture, why = focus_picture(check["crop_path"], check["result"])
+        st.image(picture, width="stretch")
+        if why.get("warning"):
+            st.warning(why["warning"])
+        st.markdown("**Why this part?**\n" + "\n".join(f"- {line}" for line in why["lines"]))
         st.caption(FOCUS_NOTE)
     elif default_picture is not None:
         default_picture()
@@ -229,28 +235,64 @@ def open_camera(index):
     return cap
 
 
-def run_hr_check(cam_index, picture_slot, status_slot, bar_slot):
+def guard_status_html(guard):
+    """Text next to the camera while the patient is checked (face + random head turns), before measuring."""
+    arrow = {"left": "⬅", "right": "➡"}.get(guard.arrow, "")
+    big = f'<div class="hs-big" style="font-size:56px">{arrow}</div>' if arrow else ""
+    return (f'<div class="hs-next" style="margin-top:0"><div class="hs-next-t">Step 1 of 2 · Is it you, live?</div>'
+            f'{big}<div class="hs-big" style="font-size:22px">{html.escape(guard.prompt)}</div>'
+            f'<div class="hs-doc">We check that the person in front of the camera is the account owner and is live '
+            f'(a random head turn). Then the heart rate is measured.</div></div>')
+
+
+def run_hr_check(cam_index, picture_slot, status_slot, bar_slot, guard):
     """Reads the laptop webcam, shows it live, and returns the final report (dict) or an error text.
-    Steps (all from hr_engine): find the face, settle 3 s, warm up 20 s, then a 30 s guided check."""
+    Step 1 (hs_guard): is it the account owner, one face only, and a live person (random head turns).
+    Step 2 (hr_engine, unchanged): find the face, settle 3 s, warm up 20 s, then a 30 s guided check,
+    while hs_guard keeps checking the face and the background. Any guard problem stops the check (nothing saved)."""
     cap = open_camera(cam_index)
     if not cap.isOpened():
         return None, "The camera could not be opened. Close other apps that use the camera and try again."
     engine, meas, start, shown = HeartRateEngine(), None, time.time(), 0.0
+    checking = guard.ready                                  # step 1 first (skipped if the face models are missing)
     try:
         while True:
             ok, frame = cap.read()
             if not ok:
                 if meas is not None and meas.readings:      # enough was measured: give the result anyway
-                    return meas.final(), ""
+                    report = meas.final()
+                    return (None, problem) if (problem := guard.at_end(report)) else (report, "")
                 return None, "The camera stopped sending pictures. Please try again."
             now = time.time()
+            if checking:                                    # step 1: who is it, and is it live?
+                done, problem = guard.before(frame, now)
+                if problem:
+                    return None, problem
+                if done:
+                    checking, start = False, now            # the wait limit counts from the start of step 2
+                if now - shown >= 0.08:
+                    shown = now
+                    view = cv2.flip(frame, 1)               # mirror view, so "left" on screen is the patient's left
+                    if guard.arrow:
+                        h, w = view.shape[:2]
+                        a, b = (int(0.62 * w), int(0.12 * h)), (int(0.38 * w), int(0.12 * h))
+                        cv2.arrowedLine(view, *((a, b) if guard.arrow == "left" else (b, a)), (255, 107, 30), 8, tipLength=0.3)
+                    picture_slot.image(cv2.cvtColor(view, cv2.COLOR_BGR2RGB), width="stretch")
+                    status_slot.markdown(guard_status_html(guard), unsafe_allow_html=True)
+                    bar_slot.progress(0.0)
+                continue
             res = engine.process(frame, now)
+            problem = guard.during(frame, res, now)         # same person? one face? background?
+            if problem:
+                return None, problem
             if meas is None and res.bpm is not None:
                 meas = Measurement(duration=HR_DURATION, now=now)
             if meas is not None:
                 meas.add(res, now)
                 if meas.done:
-                    return meas.final(), ""
+                    report = meas.final()
+                    problem = guard.at_end(report)          # did the skin really beat more than the background?
+                    return (None, problem) if problem else (report, "")
             elif now - start > HR_WAIT_LIMIT:
                 return dict(bpm=None, trust=res.quality, label="Poor", verdict="Retake",
                             reason="No steady heart rate found. Use good light in front of the face and keep still.",
@@ -286,8 +328,15 @@ def page_hr_check():
         st.markdown("- Sit still, face the camera, with **light in front of your face** (no window behind you).\n"
                     "- The camera sees tiny colour changes in the skin of your forehead and cheeks with every heartbeat "
                     "(method: POS).\n"
+                    "- First, a quick check that it is **you** and that you are **live**: look straight, then turn your "
+                    "head left or right when the arrow asks (the order is random each time).\n"
                     "- About **20 seconds** to warm up, then a **30 second** check. You get one heart rate and a trust score.\n"
-                    "- No video or face picture is saved, only the result.")
+                    "- No video or face picture is saved. Only the result and a **face code** (128 numbers, not a picture) "
+                    "are kept, so that only you can do heart-rate checks on your account.")
+    saved_code = hs_store.get_face_code(user["id"])
+    if saved_code is None:
+        st.info("This is the first heart-rate check on this account. HealthSync will save your face code, so later "
+                "checks only work for you. Only the account owner should do this first check.")
     cam = st.number_input("Camera number (0 = built-in webcam)", 0, 5, 0, key="hr_cam")
     go = st.session_state.pop("hr_go", False)
     if not go:
@@ -309,11 +358,16 @@ def page_hr_check():
         status_slot = right.empty()
         bar_slot = right.empty()
         picture_slot.info("Opening the camera...")
-        report, error = run_hr_check(int(cam), picture_slot, status_slot, bar_slot)
+        guard = hs_guard.HRGuard(hs_guard.code_from_bytes(saved_code))
+        if guard.skipped_note:
+            st.caption(guard.skipped_note)
+        report, error = run_hr_check(int(cam), picture_slot, status_slot, bar_slot, guard)
     if error:
-        st.error(error)
+        st.error(error)                                   # nothing is saved to the patient's history
         return
     hr_id = hs_store.save_hr_check(user["id"], report)
+    if guard.new_code is not None and report.get("verdict") == "Reliable":
+        hs_store.save_face_code(user["id"], hs_guard.code_to_bytes(guard.new_code))   # first good check: keep face code
     st.session_state.hr_saved = next(h for h in hs_store.hr_checks_for_patient(user["id"]) if h["id"] == hr_id)
     st.rerun()
 
@@ -521,22 +575,25 @@ def page_patient_home():
     st.markdown(f'<div class="hs-kicker">{datetime.now().strftime("%A, %d %B")}</div>'
                 f'<div class="hs-hero">{greeting()}, {html.escape(user["full_name"].split()[0])}</div>', unsafe_allow_html=True)
 
-    # big card: ECG paper with a light running round the edge, live heartbeat on the right
+    # big card: all checks shown as equal choices (more checks can be added as more cards later)
     with st.container(key="hero"):
-        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
-        with left:
-            st.markdown('<span class="hs-pill" style="background:#E6F7F0;color:#0E7A55"><span class="hs-dot" '
-                        'style="background:#0E9F6E;animation:hsLive 1.6s infinite"></span>AI ready</span>'
-                        '<h2 style="margin:12px 0 6px;font-size:30px;font-weight:800">Check a new ECG photo</h2>'
-                        '<p style="margin:0 0 6px;font-size:16px;color:#3A4B68">Take a clear photo of your paper ECG with your '
-                        'phone camera. The AI checks it in seconds, then a doctor reviews it.</p>', unsafe_allow_html=True)
-            b1, b2 = st.columns(2)
-            if b1.button("📷  Start an ECG check", type="primary", width="stretch"):
-                st.switch_page(PAGES["new"])
-            if b2.button("💓  Check my heart rate", width="stretch"):
-                st.switch_page(PAGES["hr"])
-        with right:
-            st.markdown(hs_ui.ecg_box("Live preview"), unsafe_allow_html=True)
+        st.markdown('<span class="hs-pill" style="background:#E6F7F0;color:#0E7A55"><span class="hs-dot" '
+                    'style="background:#0E9F6E;animation:hsLive 1.6s infinite"></span>AI ready</span>'
+                    '<h2 style="margin:12px 0 4px;font-size:30px;font-weight:800">What would you like to check today?</h2>'
+                    '<p style="margin:0 0 14px;font-size:16px;color:#3A4B68">Pick a check. The AI gives a first answer '
+                    'in seconds, and a doctor can see your results.</p>', unsafe_allow_html=True)
+        choices = [("📷", "ECG photo", "Take a clear photo of your paper ECG with your phone camera, held sideways. "
+                    "A doctor reviews the AI result.", "📷  Start an ECG check", "new"),
+                   ("💓", "Heart rate", "Sit still in front of the webcam with light on your face. "
+                    "About 1 minute, no wires needed.", "💓  Check my heart rate", "hr")]
+        for col, (icon, title, text, label, page) in zip(st.columns(len(choices), gap="medium"), choices):
+            with col:
+                st.markdown(f'<div style="border:1px solid #DCE7FF;border-radius:18px;padding:16px 18px;background:#F7FAFF;'
+                            f'min-height:132px;margin-bottom:10px"><div style="font-size:30px">{icon}</div>'
+                            f'<div style="font-size:20px;font-weight:800;color:#0F1E3D;margin:4px 0">{title}</div>'
+                            f'<div style="font-size:15px;color:#3A4B68">{text}</div></div>', unsafe_allow_html=True)
+                if st.button(label, type="primary", width="stretch", key=f"home_go_{page}"):
+                    st.switch_page(PAGES[page])
 
     # four live tiles
     reviewed = sum(1 for c in checks if c.get("review_decision"))
@@ -635,7 +692,7 @@ def page_new_check():
     files = st.file_uploader("Photos of ONE paper ECG (1 to 3)", type=["jpg", "jpeg", "png"], accept_multiple_files=True)
     camera = None
     # the in-app camera needs a secure (https) link on phones, so phones use their own camera app via Upload
-    if not phone and st.toggle("Use this computer's camera instead"):
+    if not phone and st.toggle("Switch to camera"):
         camera = st.camera_input("Take a photo of the ECG paper")
     sources = [(f.name, f.getvalue()) for f in (files or [])[:3]]
     if camera is not None:
@@ -728,6 +785,9 @@ def page_profile():
                 st.session_state.user["full_name"] = name.strip()
                 st.success("Profile saved.")
         st.caption(f"Login: {prof.get('username')} · member since {prof.get('created')}")
+        face_date = hs_store.face_code_date(user["id"])
+        st.caption(f"Face code for heart-rate checks: saved on {face_date} (only your doctor can reset it)" if face_date
+                   else "Face code for heart-rate checks: not saved yet (it is saved at your first good heart-rate check)")
 
 
 # ------------------------------------------------------------------ doctor pages
@@ -928,6 +988,14 @@ def page_doctor_patients():
     st.dataframe(styled, hide_index=True, width="stretch")
     pick = st.selectbox("Open a patient", [p["id"] for p in patients],
                         format_func=lambda i: next(p["full_name"] for p in patients if p["id"] == i))
+    face_date = hs_store.face_code_date(pick)
+    f1, f2 = st.columns([3, 1], vertical_alignment="center")
+    f1.markdown(f"🙂 **Face code** (heart-rate checks only work for this patient): "
+                + (f"saved on {face_date}" if face_date else "not saved yet"))
+    if face_date and f2.button("Reset face code", key=f"reset_face_{pick}", width="stretch"):
+        hs_store.reset_face_code(pick)
+        st.success("Face code removed. The patient's next good heart-rate check will save a new one.")
+        st.rerun()
     for hr in hs_store.hr_checks_for_patient(pick)[:3]:
         with card():
             hr_card(hr)

@@ -56,6 +56,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS reviews (
             check_id INTEGER PRIMARY KEY, doctor_id INTEGER NOT NULL, decision TEXT NOT NULL,
             note TEXT, created TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS face_codes (
+            user_id INTEGER PRIMARY KEY, code BLOB NOT NULL, created TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS hr_checks (
             id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, created TEXT NOT NULL,
             bpm INTEGER, trust INTEGER, label TEXT, verdict TEXT, reason TEXT, band TEXT,
@@ -212,3 +214,30 @@ def all_hr_checks():
         rows = c.execute("""SELECT h.*, u.full_name AS patient_name FROM hr_checks h JOIN users u ON u.id=h.user_id
                             ORDER BY h.id DESC""").fetchall()
     return [dict(r) for r in rows]
+
+
+# ------------------------------------------------------------------ face codes (hs_guard.py, added 6 Dec 2026)
+# A face code is 128 numbers from the SFace model, not a picture. It is made at the first good heart-rate
+# check of an account, and later checks only run when the face in front of the camera matches it.
+def get_face_code(user_id):
+    with _conn() as c:
+        row = c.execute("SELECT code FROM face_codes WHERE user_id=?", (user_id,)).fetchone()
+    return row["code"] if row else None
+
+
+def face_code_date(user_id):
+    with _conn() as c:
+        row = c.execute("SELECT created FROM face_codes WHERE user_id=?", (user_id,)).fetchone()
+    return row["created"] if row else None
+
+
+def save_face_code(user_id, code_bytes):
+    with _conn() as c:
+        c.execute("INSERT OR REPLACE INTO face_codes (user_id, code, created) VALUES (?,?,?)",
+                  (user_id, code_bytes, _now()))
+
+
+def reset_face_code(user_id):
+    """Doctor only: removes the face code, so the next heart-rate check saves a new one."""
+    with _conn() as c:
+        c.execute("DELETE FROM face_codes WHERE user_id=?", (user_id,))
