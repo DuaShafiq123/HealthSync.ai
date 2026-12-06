@@ -39,6 +39,10 @@ If Docker or the computer restarts in the middle of a consultation, the visit sh
 
 Browsers allow the microphone only on `localhost` or over HTTPS. If doctors use other computers to reach the scribe, put it behind HTTPS (for example a hospital reverse proxy).
 
+### As a Mac app
+
+`mac/build.sh` builds **HealthSync Scribe.app** into /Applications (needs the Xcode command line tools). It is a window around the scribe on this Mac: on launch it starts Docker Desktop, the local AI (Ollama) and `docker compose up`, shows progress, then opens the scribe. Recording, uploads, printing the patient summary and copy/paste work inside it. Quitting leaves the scribe running so the next launch is instant; **Stop the Scribe and Quit** (⌥⌘Q) shuts it down. macOS asks once for the microphone the first time you record. Build it from the checkout you run the scribe from.
+
 ## Connect a real hospital system
 
 In `.env`:
@@ -125,6 +129,23 @@ No Urdu medical speech model exists yet. Before using this with patients, compar
 - A long Urdu prompt full of medical words leaked those words into the transcript: "ڈاکٹر کی گولی" (the doctor's tablet) replaced "آئرن کی گولی" (iron tablet).
 - The default is now the short, neutral `SCRIBE_WHISPER_PROMPT`: "ڈاکٹر اور مریض کی گفتگو۔"
 - On a MacBook CPU, `large-v3-turbo` runs at about 0.35× real time, so a 10-minute consultation takes about 3.5 minutes.
+
+### Medicine names
+
+English medicine names spoken inside Urdu are the weakest part of the transcription. Two things help:
+
+1. **A list of names Whisper should favour** (`SCRIBE_WHISPER_HOTWORDS`, about 25 common OPD medicines by default). It is passed as `hotwords`, not as the prompt, so it does not change the script. On the synthetic visits (4 Dec 2026), with the fine-tuned model:
+
+   | Said | Before | With the list |
+   |---|---|---|
+   | ferrous sulphate | Ferus Sulfate | Ferrous sulphate |
+   | paracetamol syrup | پرسٹمل صرف | Peracetamol صرف |
+   | metformin, HbA1c | right | right |
+
+   There was no Hindi script and no list words appeared where they were not said. "Syrup" is still heard as صرف ("only").
+2. **A check of every medicine in the draft** against `app/data/medicines.txt` (about 500 generic names and common Pakistani brands) plus the hospital's own list (`SCRIBE_MEDICINES_FILE`, same format). A name not on the list goes into the note's "Please check" box, with the closest known name when there is one and a one-click "Use Paracetamol" fix. A test filed under medicines ("CBC test") is pointed out too. The scribe never changes a medicine by itself; the check runs again every time the doctor saves.
+
+These were measured on computer voices only. Real clinic audio needs its own measurement (see Measure it).
 
 ## Measure it
 

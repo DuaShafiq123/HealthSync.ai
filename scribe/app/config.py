@@ -19,6 +19,12 @@ class Settings:
     whisper_model: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_MODEL", "large-v3-turbo"))
     whisper_language: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_LANGUAGE", "ur"))
     whisper_prompt: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_PROMPT", "ڈاکٹر اور مریض کی گفتگو۔"))
+    # Medicine names Whisper should favour. Tested 4 Dec 2026 on synthetic visits: fixed "Ferus Sulfate" ->
+    # "Ferrous sulphate" and moved "Perseumol" to "Peracetamol", with no Hindi script or leaked words.
+    # Keep it short (it shares the 224-token prompt space). Empty: off.
+    whisper_hotwords: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_HOTWORDS", "Paracetamol, Panadol, Calpol, syrup, ml, mg, ferrous sulphate, metformin, amoxicillin, Augmentin, azithromycin, ciprofloxacin, omeprazole, Risek, ibuprofen, Brufen, mefenamic acid, Ponstan, cetirizine, salbutamol, amlodipine, atorvastatin, insulin, CBC, HbA1c"))
+    # the hospital's own formulary, added to app/data/medicines.txt for the medicine-name check
+    medicines_file: str = field(default_factory=lambda: os.environ.get("SCRIBE_MEDICINES_FILE", ""))
     whisper_device: str = field(default_factory=lambda: os.environ.get("SCRIBE_WHISPER_DEVICE", "auto"))
     # who writes the note: "claude" (Anthropic API), "local" (open model on the hospital's server) or "fake"
     note_writer: str = field(default_factory=lambda: os.environ.get("SCRIBE_NOTE_WRITER", "claude"))

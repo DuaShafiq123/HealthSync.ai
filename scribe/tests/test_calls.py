@@ -79,6 +79,11 @@ def test_calls_switched_off_means_none_scheduled_and_consent_says_so(tmp_path, e
     r = c.post("/api/sessions", json={"patient": PATIENT, "doctor": "Dr", "consent": CONSENT})
     assert r.json()["consent"]["follow_up_calls"] is False
     assert c.get("/api/consent-text").json()["calls_enabled"] is False
+    assert c.get("/api/me").json()["calls"] is False               # the screen hides the calls pages
+    sid = r.json()["id"]
+    upload(c, sid)
+    assert c.post(f"/api/sessions/{sid}/approve").json()["status"] == "sent"
+    assert c.get(f"/api/sessions/{sid}/calls").json() == []
 
 
 def test_due_call_is_placed_and_completed(scribe):

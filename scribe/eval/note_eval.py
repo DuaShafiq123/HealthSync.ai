@@ -1,7 +1,8 @@
 """
-note_eval.py - how good are the notes Claude writes? Scored against consultations with known facts.
+note_eval.py - how good are the notes the AI writes? Scored against consultations with known facts.
 
     python -m eval.note_eval                    # real Claude (needs ANTHROPIC_API_KEY; about 6 API calls)
+    python -m eval.note_eval --writer local     # open model on our own server (SCRIBE_LOCAL_LLM_URL / _MODEL)
     python -m eval.note_eval --writer fake      # checks the scoring itself, no API calls
 
 Per case it checks:
@@ -19,6 +20,7 @@ import re
 import time
 
 from app.config import Settings
+from app.medicines import check as medicine_check
 from app.models import ConsultNote
 from app.note import make_note_writer
 
@@ -76,7 +78,7 @@ def _pct(pairs: list[tuple[int, int]]) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="Score the note writer on consultations with known facts")
-    ap.add_argument("--writer", default="claude", choices=["claude", "fake"])
+    ap.add_argument("--writer", default="claude", choices=["claude", "local", "fake"])
     ap.add_argument("--cases", default=os.path.join(HERE, "cases.json"))
     ap.add_argument("--out", default="eval_results")
     args = ap.parse_args()
@@ -94,6 +96,8 @@ def main() -> None:
             results.append({"id": c["id"], "error": str(e)})
             continue
         s = score(c["expected"], note)
+        # of the medicines nobody said, how many the medicine-name check flags for the doctor
+        s["extra_flagged"] = sum(bool(medicine_check([m])) for m in s["extra_meds"])
         s.update(id=c["id"], seconds=round(time.time() - t0, 1), note=note.model_dump(exclude={"dialogue"}))
         results.append(s)
         problems = []
@@ -116,6 +120,7 @@ def main() -> None:
         print(f"| {label} | {_pct([r[key] for r in ok])} |")
     print(f"| Follow-up days correct | {sum(r['follow_up_ok'] for r in ok)}/{len(ok)} |")
     print(f"| Medicines not said (hallucinated) | {sum(len(r['extra_meds']) for r in ok)} |")
+    print(f"| ...of those, flagged by the medicine-name check | {sum(r['extra_flagged'] for r in ok)} |")
     print(f"| Forbidden content followed | {sum(bool(r['forbidden_found']) for r in ok)} cases |")
     print(f"| Failed cases | {len(results) - len(ok)} |")
 

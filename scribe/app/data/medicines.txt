@@ -1,0 +1,519 @@
+# Medicine names the scribe recognises. One per line: a generic name, or "Brand = generic".
+# Used only to check spelling in the AI's draft (a name not on this list is flagged for the doctor).
+# A hospital adds its own formulary with SCRIBE_MEDICINES_FILE (same format), it is read as well.
+
+# ---- pain, fever, inflammation ----
+Paracetamol
+Acetaminophen
+Caffeine
+Ibuprofen
+Diclofenac
+Diclofenac sodium
+Diclofenac potassium
+Mefenamic acid
+Naproxen
+Aspirin
+Celecoxib
+Etoricoxib
+Ketorolac
+Tramadol
+Nalbuphine
+Morphine
+Pethidine
+Codeine
+Orphenadrine
+Thiocolchicoside
+Colchicine
+Allopurinol
+Febuxostat
+Prednisolone
+Methylprednisolone
+Dexamethasone
+Hydrocortisone
+Betamethasone
+Deflazacort
+
+# ---- antibiotics, antifungals, antivirals, antiparasitics ----
+Amoxicillin
+Amoxycillin
+Ampicillin
+Co-amoxiclav
+Amoxicillin clavulanate
+Flucloxacillin
+Cloxacillin
+Penicillin
+Benzathine penicillin
+Cefalexin
+Cephalexin
+Cephradine
+Cefadroxil
+Cefuroxime
+Cefaclor
+Cefixime
+Cefpodoxime
+Ceftriaxone
+Cefotaxime
+Ceftazidime
+Cefoperazone
+Cefepime
+Azithromycin
+Clarithromycin
+Erythromycin
+Ciprofloxacin
+Levofloxacin
+Moxifloxacin
+Ofloxacin
+Norfloxacin
+Doxycycline
+Tetracycline
+Minocycline
+Metronidazole
+Tinidazole
+Secnidazole
+Nitazoxanide
+Nitrofurantoin
+Fosfomycin
+Co-trimoxazole
+Trimethoprim
+Sulfamethoxazole
+Clindamycin
+Linezolid
+Vancomycin
+Gentamicin
+Amikacin
+Meropenem
+Imipenem
+Piperacillin tazobactam
+Fusidic acid
+Mupirocin
+Rifampicin
+Isoniazid
+Pyrazinamide
+Ethambutol
+Fluconazole
+Itraconazole
+Terbinafine
+Clotrimazole
+Miconazole
+Ketoconazole
+Nystatin
+Griseofulvin
+Acyclovir
+Valacyclovir
+Oseltamivir
+Albendazole
+Mebendazole
+Ivermectin
+Pyrantel
+Praziquantel
+Artemether lumefantrine
+Chloroquine
+Hydroxychloroquine
+Primaquine
+Quinine
+Permethrin
+
+# ---- stomach and gut ----
+Omeprazole
+Esomeprazole
+Pantoprazole
+Lansoprazole
+Rabeprazole
+Ranitidine
+Famotidine
+Antacid
+Aluminium hydroxide
+Magnesium hydroxide
+Sucralfate
+Domperidone
+Metoclopramide
+Ondansetron
+Dimenhydrinate
+Promethazine
+Prochlorperazine
+Hyoscine butylbromide
+Drotaverine
+Mebeverine
+Loperamide
+Oral rehydration salts
+ORS
+Zinc sulphate
+Lactulose
+Ispaghula
+Bisacodyl
+Senna
+Simethicone
+Probiotic
+Ursodeoxycholic acid
+Mesalazine
+
+# ---- diabetes ----
+Metformin
+Glimepiride
+Gliclazide
+Glibenclamide
+Sitagliptin
+Vildagliptin
+Linagliptin
+Empagliflozin
+Dapagliflozin
+Pioglitazone
+Acarbose
+Insulin
+Insulin glargine
+Insulin aspart
+Insulin lispro
+Regular insulin
+NPH insulin
+Mixtard
+
+# ---- heart and blood pressure ----
+Amlodipine
+Nifedipine
+Losartan
+Valsartan
+Irbesartan
+Telmisartan
+Olmesartan
+Captopril
+Enalapril
+Lisinopril
+Ramipril
+Perindopril
+Atenolol
+Bisoprolol
+Metoprolol
+Propranolol
+Carvedilol
+Nebivolol
+Hydrochlorothiazide
+Chlorthalidone
+Indapamide
+Furosemide
+Torsemide
+Spironolactone
+Atorvastatin
+Rosuvastatin
+Simvastatin
+Fenofibrate
+Ezetimibe
+Clopidogrel
+Ticagrelor
+Warfarin
+Rivaroxaban
+Apixaban
+Dabigatran
+Heparin
+Enoxaparin
+Isosorbide mononitrate
+Isosorbide dinitrate
+Glyceryl trinitrate
+Nitroglycerin
+Digoxin
+Amiodarone
+Diltiazem
+Verapamil
+Methyldopa
+Labetalol
+Hydralazine
+Ivabradine
+Trimetazidine
+Sacubitril valsartan
+
+# ---- chest and allergy ----
+Salbutamol
+Albuterol
+Ipratropium
+Tiotropium
+Budesonide
+Fluticasone
+Beclomethasone
+Formoterol
+Salmeterol
+Montelukast
+Theophylline
+Aminophylline
+Doxofylline
+Cetirizine
+Levocetirizine
+Loratadine
+Desloratadine
+Fexofenadine
+Chlorpheniramine
+Diphenhydramine
+Hydroxyzine
+Ambroxol
+Bromhexine
+Guaifenesin
+Dextromethorphan
+Pseudoephedrine
+Xylometazoline
+Oxymetazoline
+Sodium chloride nasal
+Mometasone
+
+# ---- vitamins, minerals, blood ----
+Ferrous sulphate
+Ferrous fumarate
+Ferrous gluconate
+Iron sucrose
+Iron
+Folic acid
+Vitamin B12
+Cyanocobalamin
+Methylcobalamin
+Vitamin B complex
+Vitamin C
+Ascorbic acid
+Vitamin D
+Vitamin D3
+Cholecalciferol
+Calcium
+Calcium carbonate
+Calcium citrate
+Multivitamin
+Zinc
+Magnesium
+Potassium chloride
+Thiamine
+Pyridoxine
+Vitamin E
+Vitamin A
+Tranexamic acid
+
+# ---- brain, nerves, mood, sleep ----
+Pregabalin
+Gabapentin
+Amitriptyline
+Nortriptyline
+Duloxetine
+Sertraline
+Escitalopram
+Citalopram
+Fluoxetine
+Paroxetine
+Mirtazapine
+Venlafaxine
+Alprazolam
+Bromazepam
+Clonazepam
+Diazepam
+Lorazepam
+Midazolam
+Zolpidem
+Olanzapine
+Quetiapine
+Risperidone
+Haloperidol
+Aripiprazole
+Lithium
+Sodium valproate
+Valproic acid
+Carbamazepine
+Oxcarbazepine
+Levetiracetam
+Lamotrigine
+Phenytoin
+Phenobarbital
+Topiramate
+Betahistine
+Cinnarizine
+Flunarizine
+Sumatriptan
+Donepezil
+Levodopa carbidopa
+Baclofen
+Tizanidine
+Methocarbamol
+
+# ---- thyroid, hormones, women's health ----
+Levothyroxine
+Thyroxine
+Carbimazole
+Methimazole
+Propylthiouracil
+Medroxyprogesterone
+Norethisterone
+Progesterone
+Dydrogesterone
+Clomiphene
+Letrozole
+Misoprostol
+Oxytocin
+Combined oral contraceptive
+Estradiol
+Cabergoline
+
+# ---- urine, prostate, kidney ----
+Tamsulosin
+Alfuzosin
+Finasteride
+Dutasteride
+Solifenacin
+Oxybutynin
+Sodium bicarbonate
+Potassium citrate
+Sildenafil
+Tadalafil
+
+# ---- skin and eyes ----
+Hydrocortisone cream
+Betamethasone cream
+Clobetasol
+Mometasone cream
+Calamine
+Benzoyl peroxide
+Adapalene
+Tretinoin
+Isotretinoin
+Silver sulfadiazine
+Chloramphenicol
+Tobramycin
+Moxifloxacin eye drops
+Artificial tears
+Carboxymethylcellulose
+Timolol
+Latanoprost
+Atropine
+Lignocaine
+Lidocaine
+
+# ---- common brands in Pakistan ----
+Panadol = Paracetamol
+Panadol Extra = Paracetamol caffeine
+Calpol = Paracetamol
+Disprin = Aspirin
+Loprin = Aspirin
+Brufen = Ibuprofen
+Ponstan = Mefenamic acid
+Voltral = Diclofenac
+Caflam = Diclofenac potassium
+Arinac = Ibuprofen pseudoephedrine
+Augmentin = Co-amoxiclav
+Amoxil = Amoxicillin
+Velosef = Cephradine
+Cefspan = Cefixime
+Zinacef = Cefuroxime
+Rocephin = Ceftriaxone
+Zithromax = Azithromycin
+Azomax = Azithromycin
+Klaricid = Clarithromycin
+Ciproxin = Ciprofloxacin
+Novidat = Ciprofloxacin
+Tavanic = Levofloxacin
+Leflox = Levofloxacin
+Avelox = Moxifloxacin
+Flagyl = Metronidazole
+Vibramycin = Doxycycline
+Diflucan = Fluconazole
+Zovirax = Acyclovir
+Tamiflu = Oseltamivir
+Zentel = Albendazole
+Vermox = Mebendazole
+Risek = Omeprazole
+Losec = Omeprazole
+Nexium = Esomeprazole
+Nexum = Esomeprazole
+Esso = Esomeprazole
+Controloc = Pantoprazole
+Zantac = Ranitidine
+Motilium = Domperidone
+Maxolon = Metoclopramide
+Zofran = Ondansetron
+Gravinate = Dimenhydrinate
+Phenergan = Promethazine
+Buscopan = Hyoscine butylbromide
+Spasler = Drotaverine
+Colofac = Mebeverine
+Imodium = Loperamide
+Duphalac = Lactulose
+Ispaghol = Ispaghula
+Glucophage = Metformin
+Amaryl = Glimepiride
+Diamicron = Gliclazide
+Daonil = Glibenclamide
+Januvia = Sitagliptin
+Galvus = Vildagliptin
+Jardiance = Empagliflozin
+Forxiga = Dapagliflozin
+Lantus = Insulin glargine
+Novorapid = Insulin aspart
+Humulin = Insulin
+Norvasc = Amlodipine
+Cozaar = Losartan
+Diovan = Valsartan
+Tenormin = Atenolol
+Concor = Bisoprolol
+Inderal = Propranolol
+Lasix = Furosemide
+Aldactone = Spironolactone
+Lipitor = Atorvastatin
+Crestor = Rosuvastatin
+Plavix = Clopidogrel
+Lowplat = Clopidogrel
+Xarelto = Rivaroxaban
+Eliquis = Apixaban
+Clexane = Enoxaparin
+Ventolin = Salbutamol
+Atrovent = Ipratropium
+Spiriva = Tiotropium
+Pulmicort = Budesonide
+Seretide = Fluticasone salmeterol
+Symbicort = Budesonide formoterol
+Singulair = Montelukast
+Zyrtec = Cetirizine
+Rigix = Cetirizine
+Xyzal = Levocetirizine
+Softin = Loratadine
+Claritine = Loratadine
+Telfast = Fexofenadine
+Avil = Pheniramine
+Mucolator = Ambroxol
+Mucosolvan = Ambroxol
+Hydryllin = Diphenhydramine
+Feroglobin = Iron multivitamin
+Fefol = Ferrous sulphate folic acid
+Neurobion = Vitamin B complex
+Surbex = Multivitamin
+Cac-1000 = Calcium vitamin C
+Osnate = Calcium vitamin D
+Indrop D = Cholecalciferol
+Sunny D = Cholecalciferol
+Lyrica = Pregabalin
+Neurontin = Gabapentin
+Tryptanol = Amitriptyline
+Cymbalta = Duloxetine
+Zoloft = Sertraline
+Cipralex = Escitalopram
+Prozac = Fluoxetine
+Xanax = Alprazolam
+Lexotanil = Bromazepam
+Rivotril = Clonazepam
+Valium = Diazepam
+Ativan = Lorazepam
+Epival = Sodium valproate
+Depakine = Sodium valproate
+Tegral = Carbamazepine
+Tegretol = Carbamazepine
+Keppra = Levetiracetam
+Serc = Betahistine
+Stugeron = Cinnarizine
+Thyroxine sodium = Levothyroxine
+Euthyrox = Levothyroxine
+Neo-Mercazole = Carbimazole
+Primolut N = Norethisterone
+Duphaston = Dydrogesterone
+Cytotec = Misoprostol
+Flomax = Tamsulosin
+Proscar = Finasteride
+Polyfax = Polymyxin bacitracin
+Fucidin = Fusidic acid
+Bactroban = Mupirocin
+Betnovate = Betamethasone
+Dermovate = Clobetasol
+Elocon = Mometasone
+Daktarin = Miconazole
+Canesten = Clotrimazole
+Lamisil = Terbinafine
+Tobrex = Tobramycin
+Xylocaine = Lidocaine

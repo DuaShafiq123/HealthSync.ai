@@ -28,6 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .auth import COOKIE, MAX_AGE, PERMISSIONS, USER_COOKIE, Auth, Principal
 from . import consent as consent_text
+from . import dialogue, medicines
 from .calls import (CallProvider, Calls, CallStore, LiveBridge, basic_view, full_view, twilio_signature_ok)
 from .config import Settings, get_settings
 from .crypto import load_cipher
@@ -179,6 +180,9 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
             if not store.transition(sid, busy, status="drafting"):
                 return
             note = get("note_writer").write(transcript, context_for(store.get(sid)))
+            # show every transcript line; the AI's own dialogue can drop turns
+            note.dialogue = dialogue.rebuild(transcript, note.dialogue) or note.dialogue
+            medicines.refresh(note, settings.medicines_file)     # flag drug names not on the list
             if conf is not None and conf < LOW_CONFIDENCE:
                 note.uncertain.insert(0, f"Speech recognition confidence was low ({conf:.2f}). "
                                          "Check the whole note against what was said.")
@@ -237,7 +241,8 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         p = who(request)
         return {"mode": auth.mode(), "logged_in": p is not None,
                 "user": p.user.public() if p and p.user else None, "role": p.role if p else None,
-                "can": sorted(PERMISSIONS[p.role]) if p else []}
+                "can": sorted(PERMISSIONS[p.role]) if p else [],
+                "calls": settings.call_provider != "off"}       # follow-up calls switched on for this scribe
 
     @app.get("/healthz")
     def healthz():
@@ -618,6 +623,7 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
     @app.put("/api/sessions/{sid}/note")
     def edit_note(sid: str, note: ConsultNote, request: Request) -> SessionView:
         editable(request, sid, "edit_note")
+        medicines.refresh(note, settings.medicines_file)         # re-check names the doctor typed
         if not store.transition(sid, tuple(EDITABLE), note=note):
             raise HTTPException(409, f"The note cannot be edited now (status: {store.get(sid).status})")
         return store.get(sid)
@@ -651,6 +657,7 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
         transcript = store.raw(sid)["transcript"] or ""
         try:
             note = get("note_writer").revise(transcript, s.note, context_for(s))
+            medicines.refresh(note, settings.medicines_file)
         except NoteError as e:
             raise HTTPException(502, str(e)) from e
         except Exception as e:

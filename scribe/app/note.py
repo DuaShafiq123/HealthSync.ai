@@ -45,6 +45,8 @@ ICD-10 code only when you are confident.
 one-sided weakness, fainting, blood in vomit or stool). Report them; do not decide urgency.
 - follow_up: set in_days only when a time was said ("do hafte baad" = 14 days). Reason in English.
 - Write the clinical note in clear English. Keep drug names as said, corrected only for obvious spelling.
+- Every field except patient_summary_urdu is in English, even when the patient spoke Urdu. Write names in plain \
+words ("chest pain", "type 2 diabetes"), never with underscores.
 - patient_summary_urdu: 3 to 6 short sentences in simple Urdu (Urdu script) telling the patient what \
 was found, the medicines with timings, and when to come back. Only facts from the consultation.
 - dialogue: split the transcript into turns and label each speaker as doctor, patient or other. \

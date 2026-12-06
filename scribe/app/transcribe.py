@@ -12,6 +12,7 @@ import math
 from dataclasses import dataclass
 from typing import Optional, Protocol, Sequence
 
+from . import spelling
 from .config import Settings
 
 
@@ -39,6 +40,7 @@ class WhisperTranscriber:
         self.model = WhisperModel(settings.whisper_model, device=device, compute_type=compute)
         self.language = settings.whisper_language or None
         self.prompt = settings.whisper_prompt
+        self.hotwords = settings.whisper_hotwords.strip()
         self.diarizer = None
         if settings.diarize == "on":
             from .diarize import Diarizer, download, models_present
@@ -68,6 +70,7 @@ class WhisperTranscriber:
             # an English prompt full of medical words made large-v3-turbo write Hindi (Devanagari)
             # script, and a long Urdu prompt with medical words leaked its words into the transcript.
             initial_prompt=self.prompt or None,
+            hotwords=self.hotwords or None,       # medicine names (see config)
             # do not feed earlier text back in: stops repeated sentences on long recordings
             condition_on_previous_text=False)
         texts, weights, probs, words = [], [], [], []
@@ -89,6 +92,7 @@ class WhisperTranscriber:
             except Exception:                    # speaker separation is a bonus: never lose the transcript
                 logging.getLogger("scribe").exception("speaker separation failed; using the plain transcript")
                 speakers = {"method": "failed"}
+        text = spelling.fix(text)                # known mishearings: "بکھار" -> "بخار", "پینڈول" -> Panadol
         return Transcript(text=text, confidence=round(conf, 3), language=info.language,
                           duration_s=round(info.duration, 1), speakers=speakers)
 

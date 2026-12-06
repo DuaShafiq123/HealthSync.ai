@@ -3,312 +3,720 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%227%22 fill=%22%231f4e46%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#111827">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%221%22 y=%221%22 width=%2214%22 height=%2214%22 rx=%224%22 fill=%22%23d4f36b%22/%3E%3Cpath d=%22M4 8h2l1-3 2 6 1-3h2%22 stroke=%22%23111827%22 stroke-width=%221.4%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E">
 <title>HealthSync Scribe</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Nastaliq+Urdu:wght@400;500&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;500&display=swap" rel="stylesheet">
 <style>
+  /* HealthSync Scribe: bento dashboard. Cool grey canvas, white 24px tiles, one navy hero surface,
+     lime for the main action, soft pastel tiles that colour-code what each number means. */
   :root {
-    --bg: #f7f7f5; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6b66; --line: #e4e4df;
-    --accent: #1f4e46; --accent-soft: #e6efec; --rec: #b3261e; --warn-bg: #fff6e0; --warn: #7a5300;
-    --ok: #1f6b3a; --radius: 10px;
+    --paper: #eef0f4; --surface: #ffffff; --soft: #f4f5f8; --ink: #14161f; --muted: #6b7080; --faint: #a3a8b5;
+    --rule: #e6e8ee; --rule-soft: #eff1f5;
+    --nv: #111827; --nv-2: #1f2937; --nv-3: #253046; --on-nv: #9aa3b8;
+    --lime: #d4f36b; --lime-ink: #3d4a10;
+    --peach: #ffd9c7; --peach-ink: #7a4a35; --mint: #c9f0dc; --mint-ink: #1f6b47; --lav: #dcd6ff; --lav-ink: #4b3f99;
+    --sky: #cfe8ff; --sky-ink: #1d5a8c; --butter: #fff2d6; --butter-ink: #9a6200;
+    --quink: #111827; --quink-ink: #000; --quink-wash: #eef0f4;
+    --rec: #ef4444; --rec-wash: #fde8e8; --ok: #1f7a4a; --ok-wash: #dff5e8; --warn: #9a6200; --warn-wash: #fff2d6;
+    --r-sm: 10px; --r: 14px; --r-lg: 24px;
+    --rail: 252px;
+    --ff: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ur: "Noto Nastaliq Urdu", serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; }
-  header { padding: 18px 24px; border-bottom: 1px solid var(--line); background: var(--card);
-           display: flex; align-items: baseline; gap: 12px; }
-  header h1 { font-size: 17px; font-weight: 600; margin: 0; }
-  header span { color: var(--muted); font-size: 13px; }
-  main { display: grid; grid-template-columns: 260px 1fr; gap: 24px; padding: 24px; max-width: 1200px; margin: 0 auto; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; padding: 16px; } }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
-  h2 { font-size: 14px; font-weight: 600; margin: 0 0 14px; }
-  h3 { font-size: 13px; font-weight: 600; margin: 18px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
-  input, select, textarea { width: 100%; font: inherit; color: var(--ink); background: #fff;
-    border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
-  textarea { min-height: 64px; resize: vertical; }
-  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 600px) { .row, .row2 { grid-template-columns: 1fr; } }
-  button { font: inherit; font-weight: 500; border-radius: 8px; padding: 9px 16px; cursor: pointer;
-           border: 1px solid var(--line); background: #fff; color: var(--ink); }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  button.rec { background: var(--rec); border-color: var(--rec); color: #fff; }
-  button:disabled { opacity: .5; cursor: not-allowed; }
-  .consent { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0; padding: 12px;
-             background: var(--accent-soft); border-radius: 8px; font-size: 14px; }
-  .consent input { width: auto; margin-top: 4px; }
-  .urdu { font-family: "Noto Nastaliq Urdu", serif; direction: rtl; line-height: 2.2; }
-  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; }
-  .recorder { display: flex; align-items: center; gap: 16px; }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--rec); animation: pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity: .25; } }
-  .timer { font-variant-numeric: tabular-nums; font-size: 28px; font-weight: 500; }
-  .steps { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0 0; padding: 0; list-style: none; font-size: 13px; }
-  .steps li { padding: 4px 10px; border-radius: 99px; background: var(--bg); color: var(--muted); }
-  .steps li.on { background: var(--accent); color: #fff; }
-  .steps li.done { background: var(--accent-soft); color: var(--accent); }
-  .warn { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
-  .warn ul { margin: 4px 0 0; padding-left: 18px; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 14.5px/1.55 var(--ff); -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--nv); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  ::selection { background: var(--lime); }
+
+  /* ---------- frame: a floating navy rail ---------- */
+  .app { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); gap: 18px; min-height: 100vh; padding: 18px; }
+  body.no-rail .app { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: sticky; top: 18px; height: calc(100vh - 36px); display: flex; flex-direction: column; background: var(--nv);
+          color: #fff; border-radius: var(--r-lg); padding: 20px 14px 16px; overflow: hidden; }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 6px 20px; }
+  .brand svg { flex: none; }
+  .brand b { font-weight: 800; font-size: 16px; letter-spacing: -.02em; display: block; line-height: 1.15; }
+  .brand small { color: var(--on-nv); font-size: 12px; display: block; }
+  #newBtn { width: 100%; justify-content: center; background: var(--lime); color: var(--nv); border: 0; padding: 13px 14px; border-radius: 16px; font-weight: 700; }
+  #newBtn:hover { background: #dcf77f; }
+  #newBtn svg { color: var(--nv); }
+  .rail h2 { font-size: 12px; font-weight: 600; color: var(--on-nv); margin: 22px 10px 8px; }
+  .rail .scrollpane { flex: 1; overflow-y: auto; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li { display: grid; grid-template-columns: 36px 1fr; gap: 0 10px; align-items: center; padding: 8px; border-radius: 14px;
+             cursor: pointer; font-size: 14px; font-weight: 600; color: #fff; }
+  .list li .av { grid-row: 1 / span 2; }
+  .list li .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list li small { grid-column: 2; color: var(--on-nv); font-size: 12px; font-weight: 500; }
+  .list li:hover { background: rgba(255,255,255,.05); }
+  .list li.on { background: var(--nv-2); }
+  .list li[data-status="review"] small, .list li[data-status="send_failed"] small { color: var(--lime); }
+  .list li[data-status="transcribing"] small, .list li[data-status="drafting"] small, .list li[data-status="sending"] small { animation: breathe 1.4s ease-in-out infinite; }
+  .list li[data-status="withdrawn"] { opacity: .5; }
+  .list li.empty-rail { display: block; color: var(--on-nv); font-size: 13px; font-weight: 500; cursor: default; }
+  .list li.empty-rail:hover { background: none; }
+  @keyframes breathe { 50% { opacity: .4; } }
+  .nav { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 12px; margin-top: 10px; }
+  .nav button { display: flex; align-items: center; gap: 12px; text-align: left; border: 0; background: none; padding: 9px 10px;
+                border-radius: 12px; color: #8b93a7; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .nav button svg { flex: none; }
+  .nav button:hover { background: rgba(255,255,255,.05); color: #fff; border: 0; }
+  .nav button.on { background: var(--nv-2); color: #fff; }
+  .quality { font-size: 12px; color: var(--on-nv); padding: 10px 10px 0; }
+  .who { display: flex; align-items: center; gap: 10px; padding: 12px 8px 0; margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); font-size: 13px; color: var(--on-nv); }
+  .who #whoName { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who b { color: #fff; font-weight: 600; }
+  .who button.quiet { color: var(--on-nv); }
+  .who button.quiet:hover { background: rgba(255,255,255,.08); color: #fff; }
+
+  .work { min-width: 0; padding: 14px 6px 48px; }
+  .page { max-width: 1240px; margin: 0 auto; }
+  .page.narrow { max-width: 880px; }
+  .pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .pagehead h1 { font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -.03em; margin: 0; }
+  .pagehead p { margin: 4px 0 0; color: var(--muted); max-width: 62ch; }
+  .tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+  /* ---------- surfaces ---------- */
+  .panel { background: var(--surface); border-radius: var(--r-lg); padding: 22px 24px; }
+  .panel + .panel { margin-top: 16px; }
+  .panel h2 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; margin: 0 0 4px; }
+  .panel .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  h3 { font-size: 15px; font-weight: 700; margin: 22px 0 8px; }
+
+  /* ---------- form controls: soft filled fields ---------- */
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  input, select, textarea { width: 100%; background: var(--soft); border: 1.5px solid transparent; border-radius: 12px;
+                            padding: 10px 13px; transition: border-color .15s, background .15s, box-shadow .15s; }
+  input:hover, select:hover, textarea:hover { background: #eef0f4; }
+  input:focus, select:focus, textarea:focus { outline: none; background: #fff; border-color: var(--nv); box-shadow: 0 0 0 4px rgba(17,24,39,.06); }
+  input:disabled, textarea:disabled, select:disabled { color: var(--ink); }
+  input[readonly] { background: var(--soft); }
+  textarea { min-height: 70px; resize: vertical; line-height: 1.55; }
+  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 14px; }
+  .row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+  .span2 { grid-column: span 2; }
+  @media (max-width: 640px) { .row, .row2 { grid-template-columns: 1fr; } .span2 { grid-column: auto; } }
+  .hint { font-size: 12px; color: var(--faint); margin-top: 5px; }
+
+  button { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; border-radius: 12px; padding: 10px 16px; cursor: pointer;
+           border: 0; background: var(--soft); color: var(--ink); transition: background .15s, transform .08s, box-shadow .15s; }
+  button:hover { background: #e7e9ef; }
+  button:active { transform: scale(.98); }
+  button.primary { background: var(--nv); color: #fff; }
+  button.primary:hover { background: #000; }
+  button.rec { background: var(--rec); color: #fff; }
+  button.rec:hover { background: #dc2626; }
+  button.quiet { background: none; color: var(--muted); }
+  button.quiet:hover { background: var(--soft); color: var(--ink); }
+  button.danger { color: var(--rec); }
+  button.small { padding: 7px 12px; font-size: 13px; border-radius: 10px; }
+  button.big { padding: 14px 22px; font-size: 15.5px; border-radius: 16px; }
+  button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+  button.listening { background: var(--rec); color: #fff; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+  .upload { color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; margin: 0; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--faint); }
+  .upload:hover { color: var(--ink); }
   .err { color: var(--rec); font-size: 14px; }
   .ok { color: var(--ok); font-size: 14px; }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .list { list-style: none; margin: 0; padding: 0; }
-  .list li { padding: 8px 0; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 14px; }
-  .list li:hover { color: var(--accent); }
-  .list small { display: block; color: var(--muted); font-size: 12px; }
-  details { margin-top: 14px; }
-  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
-  .turn { margin: 6px 0; font-size: 14px; }
-  .turn b { color: var(--accent); font-weight: 500; }
-  .history { margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
-  .history h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .history .visit { padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
-  .history .visit:first-of-type { border-top: 0; }
-  .history .visit small { color: var(--muted); }
-  .quality { margin-top: 14px; font-size: 12px; color: var(--muted); }
-  .qa { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-top: 12px; }
-  .qa h4 { margin: 0 0 2px; font-size: 14px; font-weight: 600; }
-  .q { padding: 10px 0; border-top: 1px solid var(--line); }
-  .q:first-of-type { border-top: 0; }
+  .urdu { font-family: var(--ur); direction: rtl; line-height: 2.3; }
+  .seg { display: inline-flex; background: var(--soft); border-radius: 12px; padding: 3px; gap: 2px; }
+  .seg button { border-radius: 9px; padding: 4px 14px; font-size: 13px; background: none; color: var(--muted); }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(17,24,39,.1); }
+  .seg button[data-lang="ur"] { font-family: var(--ur); line-height: 1.6; }
+  .ic { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; flex: none; }
+
+  /* ---------- login ---------- */
+  .login { min-height: calc(100vh - 36px); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px; max-width: 1180px; margin: 0 auto; }
+  .login-art { background: var(--nv); color: #fff; border-radius: var(--r-lg); padding: 44px; display: flex; flex-direction: column; justify-content: space-between; gap: 28px; position: relative; overflow: hidden; }
+  .login-art::after { content: ""; position: absolute; width: 420px; height: 420px; right: -120px; bottom: -140px; border-radius: 50%;
+                      background: radial-gradient(circle, var(--nv) 55%, transparent 56%), conic-gradient(var(--lime) 0 68%, var(--nv-3) 0); }
+  .login .la-ur { font-family: var(--ur); direction: rtl; font-size: clamp(26px, 2.8vw, 36px); line-height: 2.1; margin: 22px 0 0; color: var(--lime); }
+  .login .la-big { font-size: clamp(28px, 3vw, 38px); line-height: 1.1; font-weight: 800; letter-spacing: -.03em; margin: 4px 0 14px; color: #fff; }
+  .login .la-small { color: var(--on-nv); max-width: 40ch; margin: 0; font-size: 15px; position: relative; z-index: 1; }
+  .login .la-foot { color: var(--on-nv); font-size: 13px; margin: 0; position: relative; z-index: 1; }
+  .login .panel { padding: 56px; display: flex; flex-direction: column; justify-content: center; }
+  .login .panel > svg { display: none; }
+  .login .panel form, .login .panel h1 { width: 100%; max-width: 380px; margin-left: auto; margin-right: auto; }
+  .login h1 { font-size: 28px; font-weight: 800; margin: 0 0 4px; letter-spacing: -.03em; }
+  .login p { color: var(--muted); margin: 0 0 10px; font-size: 14px; }
+  .login button.primary { padding: 14px; border-radius: 14px; }
+  @media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { padding: 30px; } .login .panel { padding: 30px; } }
+
+  /* ---------- new consultation ---------- */
+  .start { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 16px; align-items: start; }
+  @media (max-width: 1020px) { .start { grid-template-columns: 1fr; } }
+  .history { margin-top: 16px; border-top: 1px solid var(--rule); padding-top: 12px; font-size: 14px; }
+  .history h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .history .visit { padding: 8px 10px; margin: 0 -10px; border-radius: 12px; cursor: pointer; }
+  .history .visit:hover { background: var(--soft); }
+  .history .visit small { color: var(--muted); display: block; }
+  .script { background: var(--surface); border-radius: var(--r-lg); overflow: hidden; }
+  .script .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 22px 24px 0; }
+  .script .head h2 { font-size: 17px; font-weight: 700; margin: 0; }
+  .script .read { margin: 14px 24px 0; padding: 14px 18px; background: var(--soft); border-radius: 16px; font-size: 15px; }
+  .script .read.urdu { font-size: 18px; line-height: 2.35; }
+  .script .read + .read { margin-top: 10px; }
+  .script .agree { margin: 16px 12px 12px; padding: 16px 18px 18px; background: var(--nv); color: #fff; border-radius: 20px; }
+  .script .agree label { color: var(--on-nv); }
+  .script .agree label.tick { color: #fff; }
+  .script .agree select, .script .agree input:not([type=checkbox]) { background: var(--nv-2); color: #fff; }
+  .script .agree select:focus, .script .agree input:not([type=checkbox]):focus { border-color: var(--lime); box-shadow: none; }
+  .script .agree .upload { color: var(--on-nv); }
+  label.tick { display: flex; gap: 10px; align-items: flex-start; color: var(--ink); font-size: 14px; font-weight: 500; margin: 8px 0; cursor: pointer; }
+  label.tick input { width: 18px; height: 18px; margin: 1px 0 0; flex: none; accent-color: var(--lime); }
+  .go { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 18px; }
+  #startBtn { background: var(--lime); color: var(--nv); }
+  #startBtn svg { color: var(--rec); }
+
+  /* ---------- recording: the hero ring, full screen ---------- */
+  .recording { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; color: #fff; text-align: center; background: var(--nv); }
+  .rec-top { display: flex; justify-content: space-between; align-items: center; padding: 24px 32px; font-size: 13px; color: var(--on-nv); }
+  .live { display: inline-flex; align-items: center; gap: 9px; color: #fff; font-weight: 700; font-size: 14px; background: var(--nv-2); padding: 7px 14px 7px 12px; border-radius: 99px; }
+  .live .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--rec); box-shadow: 0 0 0 4px rgba(239,68,68,.25); animation: breathe 1.2s ease-in-out infinite; }
+  .rec-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 20px 48px; }
+  .recording .who-rec { color: var(--on-nv); font-size: 15px; margin: 0; }
+  .recording h1 { font-size: clamp(28px, 3.4vw, 40px); font-weight: 800; margin: 2px 0 0; letter-spacing: -.03em; }
+  .orb { position: relative; width: min(460px, 80vw, 54vh); aspect-ratio: 1; margin: 12px 0 18px; }
+  #wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .timer { position: absolute; inset: 0; display: grid; place-items: center; font-variant-numeric: tabular-nums; font-size: clamp(46px, 7vw, 80px); font-weight: 800; letter-spacing: -.04em; }
+  button.stop { background: var(--lime); color: var(--nv); }
+  button.stop:hover { background: #dcf77f; }
+  button.stop svg { color: var(--rec); }
+  .rec-hint { color: var(--on-nv); font-size: 14px; margin: 16px 0 0; }
+
+  /* ---------- visit ---------- */
+  .visit-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+                background: var(--surface); border-radius: var(--r-lg); padding: 18px 22px; }
+  .vh-id { display: flex; align-items: center; gap: 16px; }
+  .visit-head h1 { font-size: 26px; font-weight: 800; margin: 0; letter-spacing: -.03em; line-height: 1.1; }
+  .visit-head .meta { color: var(--muted); font-size: 13.5px; margin-top: 3px; }
+  .steps { display: flex; list-style: none; margin: 0; padding: 4px; font-size: 13px; gap: 2px; background: var(--soft); border-radius: 14px; }
+  .steps li { display: flex; align-items: center; gap: 7px; color: var(--faint); padding: 7px 12px; border-radius: 11px; font-weight: 600; }
+  .steps li span.n { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 700; background: #e3e6ec; color: var(--muted); }
+  .steps li.done { color: var(--muted); }
+  .steps li.done span.n { background: var(--mint); color: var(--mint-ink); }
+  .steps li.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(17,24,39,.08); }
+  .steps li.on span.n { background: var(--lime); color: var(--nv); }
+  .steps li.on.busy span.n { animation: breathe 1.2s ease-in-out infinite; }
+
+  .working { display: flex; align-items: center; gap: 14px; padding: 26px 24px; }
+  .spinner { width: 24px; height: 24px; border-radius: 50%; border: 3px solid var(--soft); border-top-color: var(--nv); animation: spin .9s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .working b { font-weight: 700; display: block; }
+  .working small { color: var(--muted); font-size: 13px; }
+
+  .review { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+  @media (max-width: 1100px) { .review { grid-template-columns: 1fr; } }
+  /* summary tiles above the note */
+  .vtiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .vt { border-radius: 20px; padding: 14px 16px; min-width: 0; }
+  .vt span { display: block; font-size: 12px; font-weight: 700; opacity: .8; }
+  .vt b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.02em; margin-top: 6px; line-height: 1.25;
+          overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .vt.peach { background: var(--peach); color: var(--peach-ink); } .vt.sky { background: var(--sky); color: var(--sky-ink); }
+  .vt.mint { background: var(--mint); color: var(--mint-ink); } .vt.lav { background: var(--lav); color: var(--lav-ink); }
+  .vt b { color: var(--ink); }
+  @media (max-width: 760px) { .vtiles { grid-template-columns: 1fr 1fr; } }
+  /* the note: one white tile per section */
+  .sheet { display: flex; flex-direction: column; gap: 14px; }
+  .sheet section { background: var(--surface); border-radius: var(--r-lg); padding: 20px 22px 22px; }
+  .sheet section > h2 { display: flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 700; margin: 0 0 4px; letter-spacing: -.01em; }
+  .sheet section > h2::before { content: ""; width: 32px; height: 32px; border-radius: 11px; background: var(--peach) center/16px no-repeat; flex: none; }
+  .sheet section:nth-of-type(1) > h2::before { background-color: var(--peach); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237a4a35' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E"); }
+  .sheet section:nth-of-type(2) > h2::before { background-color: var(--sky); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d5a8c' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3'/%3E%3Cpath d='M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4'/%3E%3Ccircle cx='20' cy='10' r='2'/%3E%3C/svg%3E"); }
+  .sheet section:nth-of-type(3) > h2::before { background-color: var(--mint); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f6b47' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z'/%3E%3Cpath d='m8.5 8.5 7 7'/%3E%3C/svg%3E"); }
+  .sheet section:nth-of-type(4) > h2::before { background-color: var(--lav); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b3f99' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z'/%3E%3Cpath d='M9 21v-6h6v6'/%3E%3C/svg%3E"); }
+  .sheet section > label:first-of-type { margin-top: 12px; }
+  .sheet textarea { resize: none; overflow: hidden; }
+  #nChief { min-height: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .slip textarea.urdu { font-size: 18px; min-height: 140px; line-height: 2.3; }
+  .savebar { position: sticky; bottom: 14px; z-index: 2; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+             padding: 12px 12px 12px 22px; background: var(--nv); color: #fff; border-radius: 20px; box-shadow: 0 18px 40px -18px rgba(17,24,39,.6); }
+  .savebar .grow { flex: 1; color: var(--on-nv); font-size: 14px; }
+  .savebar #saveBtn { background: var(--nv-2); color: #fff; }
+  .savebar #saveBtn:hover { background: var(--nv-3); }
+  #approveBtn { background: var(--lime); color: var(--nv); padding: 12px 20px; border-radius: 14px; }
+  #approveBtn:hover { background: #dcf77f; }
+
+  .check { background: var(--butter); color: var(--butter-ink); border-radius: 20px; padding: 14px 18px; font-size: 14px; margin-bottom: 16px; }
+  .check b { font-weight: 800; }
+  .check ul { margin: 4px 0 0; padding-left: 18px; }
+  .check li + li { margin-top: 4px; }
+  .check button.fix { padding: 3px 11px; font-size: 12.5px; margin-left: 4px; background: #fff; color: var(--butter-ink); border-radius: 9px; }
+  .qa { background: var(--surface); border-radius: var(--r-lg); padding: 18px 22px; margin-bottom: 16px; }
+  .qa h4 { margin: 0; font-size: 16px; font-weight: 700; }
+  .q { padding: 12px 0 2px; border-top: 1px solid var(--rule); margin-top: 10px; font-size: 14px; }
   .q .why { font-size: 12px; color: var(--muted); }
-  .qrow { display: flex; gap: 8px; margin-top: 6px; }
+  .qrow { display: flex; gap: 8px; margin-top: 8px; }
   .qrow input, .qrow select { flex: 1; }
-  button.small { padding: 6px 12px; font-size: 13px; }
-  button.listening { background: var(--rec); border-color: var(--rec); color: #fff; }
-  header .who { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); }
-  header .who b { color: var(--ink); font-weight: 500; }
-  .nav { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
-  .nav button { text-align: left; }
-  .nav button.on { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); }
-  table.grid { width: 100%; border-collapse: collapse; font-size: 13px; }
-  table.grid th { text-align: left; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  table.grid td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; background: var(--bg); font-size: 12px; }
-  .pill.off { color: var(--rec); }
+
+  .side { position: sticky; top: 18px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 36px); }
+  .transcript { background: var(--surface); border-radius: var(--r-lg); display: flex; flex-direction: column; min-height: 0; }
+  .transcript .head { padding: 18px 20px 12px; }
+  .transcript .head h2 { font-size: 16px; font-weight: 700; margin: 0; }
+  .transcript .head .hint { margin-top: 2px; }
+  #dialogue { padding: 0 14px 16px; overflow-y: auto; min-height: 120px; }
+  .turn { margin: 0 0 8px; font-size: 14px; line-height: 1.5; padding: 10px 14px; border-radius: 16px; background: var(--soft); max-width: 94%; }
+  .turn b { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); margin-bottom: 1px; }
+  .turn.doctor { background: var(--nv); color: #fff; margin-left: auto; border-bottom-right-radius: 6px; }
+  .turn.doctor b { color: var(--lime); }
+  .turn:not(.doctor) { border-bottom-left-radius: 6px; }
+  .turn .said { display: block; }
+  .turn .said.ur { font-family: var(--ur); font-size: 15px; line-height: 2.1; }
+
+  /* sent */
+  #sentBox { background: var(--mint); }
+  .done-card { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
+  .done-card p { margin: 0 0 12px; }
+  #sentBox .ok { color: var(--mint-ink); }
+  #sentBox button { background: #fff; }
+  .seal { flex: none; width: 112px; height: 112px; border-radius: 50%; display: grid; place-content: center; text-align: center; color: var(--nv);
+          background: radial-gradient(circle, #fff 60%, transparent 61%), conic-gradient(var(--lime) 0 100%); animation: pop .5s cubic-bezier(.2,.9,.3,1.3) both; }
+  .seal b { font-size: 16px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+  .seal span { font-size: 10.5px; font-weight: 700; color: var(--muted); margin-top: 3px; }
+  @keyframes pop { 0% { transform: scale(.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .callbox { margin-top: 16px; }
+  .withdraw { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; }
+
+  /* ---------- tables ---------- */
   .scroll { overflow-x: auto; }
-  .consentbox { margin: 16px 0; padding: 14px; background: var(--accent-soft); border-radius: 8px; font-size: 14px; }
-  .consentbox .text { background: #fff; border-radius: 6px; padding: 10px 12px; margin: 8px 0 10px; font-size: 14px; }
-  .consentbox .text.urdu { font-size: 15px; }
-  .consentbox label.tick { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 14px; margin: 6px 0; }
-  .consentbox label.tick input { width: auto; margin-top: 4px; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .seg button { border: 0; border-radius: 0; padding: 4px 12px; font-size: 13px; }
-  .seg button.on { background: var(--accent); color: #fff; }
-  .pill.att { background: var(--warn-bg); color: var(--warn); }
-  .pill.good { background: var(--accent-soft); color: var(--accent); }
-  .kv { display: grid; grid-template-columns: 220px 1fr; gap: 6px 14px; font-size: 14px; }
-  .kv div:nth-child(odd) { color: var(--muted); }
-  .callbox { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
-  .hidden { display: none !important; }
+  table.grid { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.grid th { text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); padding: 8px 12px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  table.grid td { padding: 12px; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  table.grid tbody tr:hover td { background: var(--soft); }
+  table.grid td small { color: var(--muted); display: block; font-size: 12px; }
+  table.grid details { font-size: 13px; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 9px; background: var(--soft); font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--muted); }
+  .pill.off { color: #b42318; background: var(--rec-wash); }
+  .pill.att { background: var(--butter); color: var(--butter-ink); }
+  .pill.good { background: var(--ok-wash); color: var(--ok); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .kv { display: grid; grid-template-columns: 260px 1fr; font-size: 14px; }
+  .kv > div { padding: 12px 0; border-bottom: 1px solid var(--rule-soft); }
+  .kv > div:nth-child(odd) { color: var(--muted); padding-right: 16px; }
+  @media (max-width: 640px) { .kv { grid-template-columns: 1fr; } .kv > div:nth-child(odd) { border: 0; padding-bottom: 0; } }
+  .voice-text { background: var(--soft); padding: 16px 20px; border-radius: 16px; font-size: 19px; margin: 14px 0 0; }
+
+  /* ---------- avatars, chips, toast ---------- */
+  .av { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; font-size: 12.5px; font-weight: 800; flex: none; }
+  .av.lg { width: 46px; height: 46px; border-radius: 15px; font-size: 14px; }
+  .av.xl { width: 56px; height: 56px; border-radius: 18px; font-size: 18px; }
+  .chip { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .chip.warn { background: var(--butter); color: var(--butter-ink); }
+  .chip.bad { background: var(--rec-wash); color: #b42318; }
+  .chip.good { background: var(--ok-wash); color: var(--ok); }
+  .chip.busy { background: var(--sky); color: var(--sky-ink); animation: breathe 1.4s ease-in-out infinite; }
+  .toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 60;
+           background: var(--nv); color: #fff; padding: 12px 18px; border-radius: 14px; font-size: 14px; font-weight: 600;
+           box-shadow: 0 16px 36px -14px rgba(17,24,39,.55); transition: opacity .2s, transform .2s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.good::before { content: "✓"; margin-right: 8px; color: var(--lime); font-weight: 800; }
+
+  /* ---------- home: the bento ---------- */
+  .hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .hello h1 { font-size: clamp(26px, 2.6vw, 32px); font-weight: 800; letter-spacing: -.03em; line-height: 1.15; margin: 0; }
+  .hello .date { color: var(--muted); margin: 2px 0 0; }
+  .bento { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 16px; }
+  .tile { background: var(--surface); border-radius: var(--r-lg); padding: 20px 22px; min-width: 0; position: relative; }
+  .tile.peach { background: var(--peach); } .tile.mint { background: var(--mint); } .tile.lav { background: var(--lav); }
+  .hero { background: var(--nv); color: #fff; grid-row: span 2; display: flex; flex-direction: column; }
+  .hero .lab { color: var(--on-nv); font-size: 13px; margin: 0; }
+  .hero h2 { font-size: clamp(24px, 2.4vw, 30px); line-height: 1.12; letter-spacing: -.03em; margin: 6px 0 6px; font-weight: 800; }
+  .ringw { flex: 1; display: grid; place-items: center; margin: 14px 0; min-height: 190px; }
+  .ring { width: 180px; height: 180px; border-radius: 50%; display: grid; place-items: center; text-align: center;
+          background: radial-gradient(circle, #1a2333 58%, transparent 59%), conic-gradient(var(--lime) 0 var(--p, 0%), var(--nv-3) 0); }
+  .ring b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+  .ring small { color: var(--on-nv); font-size: 12.5px; display: block; max-width: 110px; }
+  #homeStart { background: var(--lime); color: var(--nv); justify-content: center; width: 100%; padding: 15px; border-radius: 16px; font-weight: 700; font-size: 15px; }
+  #homeStart:hover { background: #dcf77f; }
+  #homeStart svg { color: var(--rec); }
+  .stat .k { display: flex; justify-content: space-between; align-items: flex-start; font-weight: 700; font-size: 13px; color: rgba(20,22,31,.65); }
+  .stat .k .ic { width: 34px; height: 34px; background: #fff; border-radius: 11px; }
+  .stat .v { font-size: 42px; font-weight: 800; letter-spacing: -.04em; line-height: 1; margin-top: 18px; font-variant-numeric: tabular-nums; }
+  .stat .v small { font-size: 14px; font-weight: 600; letter-spacing: 0; color: rgba(20,22,31,.6); margin-left: 4px; }
+  .stat .s { font-size: 13px; font-weight: 600; margin-top: 8px; }
+  .peach .s { color: var(--peach-ink); } .mint .s { color: var(--mint-ink); } .lav .s { color: var(--lav-ink); }
+  .bars { display: flex; align-items: flex-end; gap: 8px; height: 72px; margin-top: 14px; }
+  .bars i { flex: 1; border-radius: 8px; background: #e8eaf0; min-height: 6px; position: relative; }
+  .bars i.on { background: var(--nv); } .bars i.has { background: #c3c8d4; }
+  .days { display: flex; gap: 8px; margin-top: 6px; } .days span { flex: 1; text-align: center; font-size: 11px; font-weight: 700; color: var(--faint); }
+  .queue { grid-column: span 2; }
+  .qh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .qh h3 { margin: 0; font-size: 17px; font-weight: 700; }
+  .prow { display: grid; grid-template-columns: 46px minmax(130px, 1.1fr) minmax(0, 1.6fr) auto auto; gap: 14px; align-items: center; width: 100%;
+          padding: 10px; border-radius: 18px; background: none; text-align: left; font-weight: 500; }
+  .prow:hover { background: var(--soft); }
+  .prow b { display: block; font-weight: 700; } .prow small { color: var(--muted); font-size: 12.5px; }
+  .prow .cc { color: #353948; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prow .go2 { background: var(--nv); color: #fff; border-radius: 12px; padding: 8px 15px; font-size: 13px; font-weight: 700; }
+  .prow .go2.soft { background: var(--soft); color: var(--ink); }
+  .prow:hover .go2.soft { background: #fff; }
+  .lastrec .ur { font-family: var(--ur); direction: rtl; line-height: 2.1; font-size: 16px; margin: 8px 0; }
+  .lastrec small { color: var(--muted); }
+  .emptyline { color: var(--muted); margin: 0; padding: 12px 10px; }
+  @media (max-width: 1100px) { .bento { grid-template-columns: 1fr 1fr; } .hero { grid-column: span 2; grid-row: auto; } .queue { grid-column: span 2; } }
+  @media (max-width: 640px) {
+    .bento { grid-template-columns: 1fr; } .hero, .queue { grid-column: auto; }
+    .prow { grid-template-columns: 42px minmax(0, 1fr) auto; } .prow .cc, .prow .chip { display: none; }
+  }
+
+  /* ---------- structured rows in the note ---------- */
+  .fieldhead { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 16px; }
+  .fieldhead label { margin: 0 0 6px; }
+  .row-add { background: var(--soft); color: var(--ink); font-size: 12.5px; font-weight: 700; padding: 5px 11px; border-radius: 9px; }
+  .row-add:hover { background: var(--lime); }
+  .erows { display: flex; flex-direction: column; gap: 6px; counter-reset: rx; }
+  .erows.empty::after { content: attr(data-empty); color: var(--faint); font-size: 13.5px; padding: 12px 14px; background: var(--soft); border-radius: 12px; }
+  .erow { display: grid; gap: 6px; align-items: center; }
+  .erow-sym { grid-template-columns: minmax(0, 2fr) 104px minmax(0, 1fr) minmax(0, 2fr) 30px; }
+  .erow-dx { grid-template-columns: minmax(0, 3fr) 128px 96px 30px; }
+  .erow-med { grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) 30px; }
+  .erow-med input[data-k="instructions"] { grid-column: 1 / 5; grid-row: 2; font-size: 13px; padding: 7px 12px; color: var(--muted); }
+  .erow-med:not(.erow-head) { background: var(--soft); border-radius: 14px; padding: 6px; }
+  .erow-med:not(.erow-head) input { background: #fff; }
+  .erow-med .row-del { grid-column: 5; grid-row: 1; }
+  .erow input, .erow select { padding: 9px 11px; font-size: 14px; }
+  .erow input[data-k="name"] { font-weight: 700; }
+  .erow-head span { font-size: 11.5px; font-weight: 600; color: var(--faint); padding: 0 4px; }
+  .erow select { font-weight: 700; font-size: 13px; }
+  .erow[data-val="false"] select, .erow[data-val="ruled_out"] select { color: var(--faint); }
+  .erow[data-val="false"] input[data-k="name"], .erow[data-val="ruled_out"] input[data-k="name"] { text-decoration: line-through; color: var(--faint); font-weight: 500; }
+  .erow[data-val="true"] select { color: var(--mint-ink); background: var(--mint); }
+  .erow[data-val="confirmed"] select { color: var(--mint-ink); background: var(--mint); }
+  .erow[data-val="suspected"] select { color: var(--butter-ink); background: var(--butter); }
+  .row-del { width: 30px; height: 30px; padding: 0; justify-content: center; background: none; color: var(--faint); border-radius: 9px; }
+  .row-del:hover { background: var(--rec-wash); color: var(--rec); }
+  .erow.flash input[data-k="name"] { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0% { background: var(--lime); } 100% { background: #fff; } }
+  #editor.ro .row-add, #editor.ro .row-del { display: none; }
+  #editor.ro ::placeholder { color: transparent; }
+  @media (max-width: 760px) {
+    .erow, .erow-sym, .erow-dx, .erow-med { position: relative; grid-template-columns: 1fr 1fr; padding: 8px; background: var(--soft); border-radius: 14px; }
+    .erow input { background: #fff; }
+    .erow input[data-k="name"] { grid-column: 1 / -1; padding-right: 40px; }
+    .erow-med input[data-k="instructions"] { grid-column: 1 / -1; grid-row: auto; }
+    .erow .row-del { position: absolute; top: 12px; right: 12px; }
+    .erow-head { display: none; }
+  }
+
+  /* ---------- small screens ---------- */
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
+    .rail { position: static; height: auto; }
+    .rail .scrollpane { max-height: 180px; }
+    .nav { flex-direction: row; overflow-x: auto; gap: 4px; scrollbar-width: none; }
+    .nav button { white-space: nowrap; flex: none; }
+    .quality { display: none; }
+    .side { position: static; max-height: none; }
+    .work { padding-top: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+  @media print { .rail, .savebar, .side { display: none; } }
 </style>
 </head>
 <body>
-<header><h1>HealthSync Scribe</h1><span>Records the consultation, drafts the note, sends it to the hospital system after you approve it</span>
-  <div class="who hidden" id="who"><span id="whoName"></span><button class="small" id="logoutBtn">Log out</button></div></header>
-<main>
-  <aside class="card" id="aside">
-    <div class="nav hidden" id="adminNav">
-      <button data-view="visits">Consultations</button>
-      <button data-view="callsCard" data-need="calls">Follow-up calls</button>
-      <button data-view="voiceCard" data-need="record">My voice sample</button>
-      <button data-view="usersCard" data-need="users">Users</button>
-      <button data-view="auditCard" data-need="audit">Audit log</button>
-      <button data-view="complianceCard" data-need="compliance">Compliance</button>
+<div class="app">
+  <aside class="rail" id="aside">
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="9" fill="#d4f36b"/><path d="M5 15h5l2-6 4 12 2-6h7" stroke="#111827" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b>HealthSync Scribe</b><small id="brandSub">Consultation notes</small></div>
     </div>
-    <h2>Recent consultations</h2>
-    <button id="newBtn" style="width:100%;margin-bottom:10px">+ New consultation</button>
-    <ul class="list" id="recent"></ul>
+    <button class="primary" id="newBtn"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v12M1 7h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>New consultation</button>
+    <h2 id="recentTitle">Recent consultations</h2>
+    <div class="scrollpane"><ul class="list" id="recent"></ul></div>
+    <div class="nav hidden" id="adminNav">
+      <button data-view="visits"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M6 6h4M6 9h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Consultations</button>
+      <button data-view="callsCard" data-need="calls"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5l2 3-1.3 1.3a7 7 0 0 0 4 4L10.5 9.5l3 2-1 2.2c-5 .3-10-4.7-9.7-9.7z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>Follow-up calls</button>
+      <button data-view="voiceCard" data-need="record"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="6" y="2" width="4" height="8" rx="2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>My voice sample</button>
+      <button data-view="usersCard" data-need="users"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>Users</button>
+      <button data-view="auditCard" data-need="audit"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10M3 8h10M3 13h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Audit log</button>
+      <button data-view="complianceCard" data-need="compliance"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l5 2v4c0 3-2.2 5.2-5 6.4-2.8-1.2-5-3.4-5-6.4v-4z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/><path d="M5.8 8l1.6 1.6L10.4 6.6" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Compliance</button>
+    </div>
     <div class="quality" id="quality"></div>
+    <div class="who hidden" id="who"><span id="whoName"></span><button class="small quiet" id="logoutBtn">Log out</button></div>
   </aside>
 
-  <section>
-    <!-- 0. access code -->
-    <div class="card hidden" id="loginCard">
-      <form id="userLoginForm" class="hidden">
-        <h2>Log in</h2>
-        <div class="row2" style="max-width:520px">
-          <div><label for="loginUser">Username</label><input id="loginUser" autocomplete="username"></div>
-          <div><label for="loginPass">Password</label><input id="loginPass" type="password" autocomplete="current-password"></div>
-        </div>
-        <div class="actions"><button class="primary" type="submit">Log in</button><span class="err" id="userLoginErr"></span></div>
-      </form>
-      <h2 id="codeTitle">Enter the access code</h2>
-      <form id="loginForm" class="actions" style="margin-top:0">
-        <input id="loginCode" type="password" autocomplete="current-password" style="max-width:260px" aria-label="Access code">
-        <button class="primary" type="submit">Open scribe</button>
-        <span class="err" id="loginErr"></span>
-      </form>
+  <main class="work">
+    <!-- log in -->
+    <div class="login hidden" id="loginCard">
+      <div class="login-art" aria-hidden="true">
+        <div><svg width="44" height="44" viewBox="0 0 30 30"><rect width="30" height="30" rx="9" fill="#d4f36b"/><path d="M5 15h5l2-6 4 12 2-6h7" stroke="#111827" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p class="la-ur">مریض کی سنیں، نوٹ خود لکھا جائے گا۔</p>
+        <p class="la-big">Listen to the patient. The note writes itself.</p>
+        <p class="la-small">Urdu and English consultations, turned into a note you check and approve. Patient data stays encrypted on the hospital's computer.</p></div>
+        <p class="la-foot">HealthSync AI, FAST NUCES Karachi</p>
+      </div>
+      <div class="panel">
+        <svg width="36" height="36" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" fill="#2b44a8"/><path d="M7 15h4l2-6 4 12 2-6h4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <form id="userLoginForm" class="hidden">
+          <h1>Log in to the scribe</h1>
+          <p>Use the account your hospital admin gave you.</p>
+          <label for="loginUser">Username</label><input id="loginUser" autocomplete="username">
+          <label for="loginPass">Password</label><input id="loginPass" type="password" autocomplete="current-password">
+          <div class="actions"><button class="primary" type="submit" style="width:100%;justify-content:center">Log in</button></div>
+          <p class="err" id="userLoginErr" style="margin-top:10px"></p>
+        </form>
+        <h1 id="codeTitle">Enter the access code</h1>
+        <form id="loginForm">
+          <label for="loginCode">Access code</label>
+          <input id="loginCode" type="password" autocomplete="current-password">
+          <div class="actions"><button class="primary" type="submit" style="width:100%;justify-content:center">Open the scribe</button></div>
+          <p class="err" id="loginErr" style="margin-top:10px"></p>
+        </form>
+      </div>
     </div>
 
-    <!-- 1. start -->
-    <div class="card" id="startCard">
-      <h2>New consultation</h2>
-      <div class="row2">
-        <div><label for="pName">Patient name</label><input id="pName" autocomplete="off"></div>
-        <div><label for="pMrn">MR number</label><input id="pMrn" autocomplete="off"></div>
-      </div>
-      <div class="row">
-        <div><label for="pAge">Age</label><input id="pAge" type="number" min="0" max="130"></div>
-        <div><label for="pSex">Sex</label>
-          <select id="pSex"><option value="">-</option><option value="female">Female</option>
-          <option value="male">Male</option><option value="other">Other</option></select></div>
-        <div><label for="pPhone">Phone (for follow-up)</label><input id="pPhone" autocomplete="off"></div>
-      </div>
-      <div class="row2">
-        <div><label for="doctor">Doctor</label><input id="doctor"></div>
-        <div><label for="dept">Department</label><input id="dept" placeholder="e.g. Medicine OPD"></div>
-      </div>
-      <div class="history hidden" id="history"><h4>Previous visits</h4><div id="historyList"></div></div>
-      <div class="consentbox" id="consentBox">
-        <div class="actions" style="margin:0;justify-content:space-between">
-          <b>Read this to the patient</b>
-          <span class="seg"><button type="button" data-lang="ur" class="on">اردو</button><button type="button" data-lang="en">English</button></span>
+    <!-- 0. today -->
+    <div class="page hidden" id="homeCard">
+      <div class="hello"><div><h1 id="homeHello">Good evening</h1><p class="date" id="homeDate"></p></div></div>
+      <div class="bento">
+        <div class="tile hero">
+          <p class="lab">Next up</p>
+          <h2>Ready for the next patient?</h2>
+          <p class="lab">Read the consent, press record and talk normally. The note is ready a few minutes after you stop.</p>
+          <div class="ringw"><div class="ring" id="homeRing"><div><b id="ringNum">0</b><small id="ringLab">notes signed this week</small></div></div></div>
+          <button class="primary big" id="homeStart"><svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="currentColor"/></svg>Start a consultation</button>
         </div>
-        <div class="text urdu" id="consentText"></div>
-        <div class="text urdu hidden" id="consentCallsText"></div>
-        <label class="tick"><input type="checkbox" id="consent"><span>The patient agrees to the recording and the AI-written note</span></label>
-        <label class="tick"><input type="checkbox" id="consentDoctor"><span>I agree to the recording</span></label>
-        <label class="tick hidden" id="consentCallsRow"><input type="checkbox" id="consentCalls"><span>The patient agrees to automated follow-up calls</span></label>
-        <div class="row" style="margin-top:4px">
-          <div><label for="consentBy">Consent given by</label><select id="consentBy"><option value="patient">The patient</option><option value="guardian">A guardian or relative</option></select></div>
-          <div class="guardian hidden"><label for="gName">Their name</label><input id="gName" autocomplete="off"></div>
-          <div class="guardian hidden"><label for="gRel">Relation</label><input id="gRel" placeholder="e.g. mother, husband" autocomplete="off"></div>
-        </div>
+        <div class="tile peach stat"><div class="k">Waiting for your signature<span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7a4a35" stroke-width="2.2" stroke-linecap="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span></div>
+          <div class="v" id="statWait">0</div><div class="s" id="statWaitSub"></div></div>
+        <div class="tile mint stat"><div class="k">Sent to the hospital system<span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1f6b47" stroke-width="2.6" stroke-linecap="round"><path d="m5 12 5 5L20 7"/></svg></span></div>
+          <div class="v" id="statSent">0</div><div class="s" id="statSentSub"></div></div>
+        <div class="tile stat"><div class="k">Consultations this week</div><div class="bars" id="weekBars"></div>
+          <div class="days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></div>
+        <div class="tile lav stat"><div class="k">Average time to a draft<span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4b3f99" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></span></div>
+          <div class="v" id="statTime">--</div><div class="s">from starting the visit to a draft note</div></div>
+        <div class="tile queue"><div class="qh"><h3>Patients</h3><span class="chip" id="queueLab">Recent</span></div><div id="homeReviewList"></div></div>
+        <div class="tile lastrec" id="lastRec"><div class="qh"><h3>Last conversation</h3></div><div id="lastRecBody"></div></div>
       </div>
-      <div class="actions">
-        <button class="primary" id="startBtn">Start recording</button>
-        <label style="margin:0;cursor:pointer;color:var(--muted);font-size:13px">or upload a recording
-          <input type="file" id="fileIn" accept="audio/*" class="hidden"></label>
-        <span class="err" id="startErr"></span>
+    </div>
+
+    <!-- 1. new consultation -->
+    <div class="page" id="startCard">
+      <div class="pagehead"><div><h1>New consultation</h1>
+        <p>Fill in the patient, read the consent to them, then record. The note is ready to check a minute after you stop.</p></div></div>
+      <div class="start">
+        <div class="panel">
+          <h2>Patient</h2>
+          <div class="row2">
+            <div><label for="pMrn">MR number</label><input id="pMrn" autocomplete="off"></div>
+            <div><label for="pName">Name</label><input id="pName" autocomplete="off"></div>
+          </div>
+          <div class="row">
+            <div><label for="pAge">Age</label><input id="pAge" type="number" min="0" max="130"></div>
+            <div><label for="pSex">Sex</label>
+              <select id="pSex"><option value="">Not given</option><option value="female">Female</option>
+              <option value="male">Male</option><option value="other">Other</option></select></div>
+            <div><label for="pPhone">Phone</label><input id="pPhone" autocomplete="off" inputmode="tel" placeholder="03xx xxxxxxx"></div>
+          </div>
+          <div class="row2">
+            <div><label for="doctor">Doctor</label><input id="doctor"></div>
+            <div><label for="dept">Department</label><input id="dept" placeholder="e.g. Medicine OPD"></div>
+          </div>
+          <div class="history hidden" id="history"><h4>Previous visits</h4><div id="historyList"></div></div>
+        </div>
+
+        <div class="script" id="consentBox">
+          <div class="head">
+            <h2>Read this to the patient</h2>
+            <span class="seg" role="group" aria-label="Consent language"><button type="button" data-lang="ur" class="on">اردو</button><button type="button" data-lang="en">English</button></span>
+          </div>
+          <p class="read urdu" id="consentText"></p>
+          <p class="read urdu hidden" id="consentCallsText"></p>
+          <div class="agree">
+            <label class="tick"><input type="checkbox" id="consent"><span>The patient agrees to the recording and the AI-written note</span></label>
+            <label class="tick"><input type="checkbox" id="consentDoctor"><span>I agree to the recording</span></label>
+            <label class="tick hidden" id="consentCallsRow"><input type="checkbox" id="consentCalls"><span>The patient agrees to follow-up calls from the hospital's assistant</span></label>
+            <div class="row" style="margin-top:2px">
+              <div><label for="consentBy">Consent given by</label><select id="consentBy"><option value="patient">The patient</option><option value="guardian">A guardian or relative</option></select></div>
+              <div class="guardian hidden"><label for="gName">Their name</label><input id="gName" autocomplete="off"></div>
+              <div class="guardian hidden"><label for="gRel">Relation</label><input id="gRel" placeholder="e.g. mother" autocomplete="off"></div>
+            </div>
+            <div class="go">
+              <button class="rec big" id="startBtn"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6" fill="currentColor"/></svg>Start recording</button>
+              <label class="upload">Upload a recording instead<input type="file" id="fileIn" accept="audio/*" class="hidden"></label>
+            </div>
+            <p class="err" id="startErr" style="margin:10px 0 0"></p>
+          </div>
+        </div>
       </div>
     </div>
 
     <!-- 2. recording -->
-    <div class="card hidden" id="recCard">
-      <h2 id="recTitle">Recording</h2>
-      <div class="recorder"><div class="dot"></div><div class="timer" id="timer">00:00</div>
-        <button class="rec" id="stopBtn">Stop and write note</button></div>
-      <p class="hint">Speak normally. Urdu, English or both are fine.</p>
+    <div class="recording hidden" id="recCard">
+      <div class="rec-top"><span class="live"><span class="dot"></span>Recording</span><span class="rec-safe">Encrypted. Audio deleted after transcription.</span></div>
+      <div class="rec-mid">
+        <p class="who-rec">Consultation with</p>
+        <h1 id="recTitle">Patient</h1>
+        <div class="orb"><canvas id="wave" aria-hidden="true"></canvas><div class="timer" id="timer">00:00</div></div>
+        <button class="big stop" id="stopBtn"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" rx="2" fill="currentColor"/></svg>Stop and write the note</button>
+        <p class="rec-hint">Speak normally. Urdu, English or both are fine.</p>
+      </div>
     </div>
 
-    <!-- 3. processing + review -->
-    <div class="card hidden" id="noteCard">
-      <h2 id="noteTitle"></h2>
-      <ul class="steps" id="steps"></ul>
-      <p class="err" id="noteErr"></p>
-      <div class="actions hidden" id="retryRow"><button id="retryBtn">Try again</button></div>
-      <div class="actions hidden" id="uploadRow">
-        <button class="primary" id="reuploadBtn">Try upload again</button>
-        <a id="saveRec" download>Save recording to this computer</a>
+    <!-- 3. the visit: processing, review, sent -->
+    <div class="page hidden" id="noteCard">
+      <div class="visit-head">
+        <div class="vh-id"><span id="noteAvatar"></span><div><h1 id="noteTitle"></h1><div class="meta" id="noteMeta"></div></div></div>
+        <ul class="steps" id="steps" aria-label="Progress"></ul>
       </div>
 
-      <div id="editor" class="hidden">
-        <div class="warn hidden" id="uncertain"><b>Please check:</b><ul></ul></div>
-        <div class="qa hidden" id="qa">
-          <h4>Questions for you</h4>
-          <div class="hint">The AI could not tell these from the conversation. Answer what you can, typed or spoken, then add the answers to the note.</div>
-          <div id="qaList"></div>
-          <div class="actions" style="margin-top:8px">
-            <button id="reviseBtn">Add my answers to the note</button><span id="qaMsg"></span>
+      <div class="panel working hidden" id="workingBox"><div class="spinner"></div><div><b id="workingTitle"></b><small id="workingSub"></small></div></div>
+      <div class="panel hidden" id="problemBox">
+        <p class="err" id="noteErr" style="margin:0"></p>
+        <div class="actions hidden" id="retryRow"><button class="primary" id="retryBtn">Try again</button></div>
+        <div class="actions hidden" id="uploadRow">
+          <button class="primary" id="reuploadBtn">Try the upload again</button>
+          <a id="saveRec" download>Save the recording to this computer</a>
+        </div>
+      </div>
+
+      <div class="panel hidden" id="sentBox" style="margin-bottom:18px">
+        <div class="done-card">
+          <div class="seal" aria-hidden="true"><b>Approved</b><span id="sealRef"></span><span id="sealDate"></span></div>
+          <div><p class="ok" id="sentMsg" style="font-size:17px;font-weight:600"></p><button id="printBtn">Print the patient's summary</button></div>
+        </div>
+      </div>
+      <div id="editor" class="hidden review">
+        <div>
+          <div class="vtiles" id="vtiles"></div>
+          <div class="check hidden" id="uncertain"><b>Please check</b><ul></ul></div>
+          <div class="qa hidden" id="qa">
+            <h4>Questions for you</h4>
+            <div class="hint">The AI could not tell these from the conversation. Type or speak what you know, then add the answers to the note.</div>
+            <div id="qaList"></div>
+            <div class="actions" style="margin-top:12px">
+              <button id="reviseBtn">Add my answers to the note</button><span id="qaMsg"></span>
+            </div>
+          </div>
+          <div class="sheet">
+            
+            <section>
+              <h2>Complaint and history</h2>
+              <label for="nChief">Chief complaint</label><textarea id="nChief" rows="1"></textarea>
+              <label for="nHistory">History</label><textarea id="nHistory"></textarea>
+              <div class="fieldhead"><label>Symptoms</label><button type="button" class="row-add" data-add="sym">+ Add symptom</button></div>
+              <div class="erows" id="symRows" data-kind="sym" data-empty="No symptoms recorded."></div>
+            </section>
+            <section>
+              <h2>Findings</h2>
+              <label for="nExam">Examination</label><textarea id="nExam"></textarea>
+              <div class="fieldhead"><label>Assessment</label><button type="button" class="row-add" data-add="dx">+ Add diagnosis</button></div>
+              <div class="erows" id="dxRows" data-kind="dx" data-empty="No diagnosis recorded."></div>
+            </section>
+            <section class="rx">
+              <h2>Plan</h2>
+              <div class="fieldhead"><label>Medicines</label><button type="button" class="row-add" data-add="med">+ Add medicine</button></div>
+              <div class="erows" id="medRows" data-kind="med" data-empty="No medicines prescribed."></div>
+              <div class="row2">
+                <div><label for="nTests">Tests ordered</label><textarea id="nTests"></textarea><div class="hint">One per line</div></div>
+                <div><label for="nAdvice">Advice</label><textarea id="nAdvice"></textarea><div class="hint">One per line</div></div>
+              </div>
+              <div class="row">
+                <div><label for="nFuDays">Follow-up in (days)</label><input id="nFuDays" type="number" min="0"></div>
+                <div class="span2"><label for="nFuReason">Follow-up reason</label><input id="nFuReason"></div>
+              </div>
+              <label for="nFlags">Red flags to watch for</label><textarea id="nFlags"></textarea><div class="hint">One per line</div>
+            </section>
+            <section class="slip">
+              <h2>For the patient to take home</h2>
+              <label for="nUrdu">Summary in Urdu</label>
+              <textarea id="nUrdu" class="urdu"></textarea>
+            </section>
+            <div class="savebar">
+              <span id="saveMsg" class="grow"></span>
+              <button id="saveBtn">Save draft</button>
+              <button class="primary" id="approveBtn">Approve and send</button>
+            </div>
           </div>
         </div>
-        <label for="nChief">Chief complaint</label><input id="nChief">
-        <label for="nHistory">History</label><textarea id="nHistory"></textarea>
-        <label for="nSymptoms">Symptoms</label><textarea id="nSymptoms"></textarea>
-        <div class="hint">One per line: name | present or absent | duration | detail</div>
-        <label for="nExam">Examination</label><textarea id="nExam"></textarea>
-        <label for="nAssess">Assessment</label><textarea id="nAssess"></textarea>
-        <div class="hint">One per line: diagnosis | confirmed, suspected or ruled_out | ICD-10 (optional)</div>
-        <label for="nMeds">Medicines</label><textarea id="nMeds"></textarea>
-        <div class="hint">One per line: name | dose | how often | how long | instructions</div>
-        <div class="row2">
-          <div><label for="nTests">Tests ordered</label><textarea id="nTests"></textarea><div class="hint">One per line</div></div>
-          <div><label for="nAdvice">Advice</label><textarea id="nAdvice"></textarea><div class="hint">One per line</div></div>
+        <div class="side">
+          <div class="transcript">
+            <div class="head"><h2>Transcript</h2><div class="hint" id="speakerInfo"></div></div>
+            <div id="dialogue"></div>
+          </div>
         </div>
-        <div class="row">
-          <div><label for="nFuDays">Follow-up in (days)</label><input id="nFuDays" type="number" min="0"></div>
-          <div style="grid-column: span 2"><label for="nFuReason">Follow-up reason</label><input id="nFuReason"></div>
-        </div>
-        <label for="nFlags">Red flags</label><textarea id="nFlags"></textarea><div class="hint">One per line</div>
-        <label for="nUrdu">Patient summary (Urdu, for the patient to take home)</label>
-        <textarea id="nUrdu" class="urdu" style="min-height:110px"></textarea>
-        <div class="actions">
-          <button id="saveBtn">Save draft</button>
-          <button class="primary" id="approveBtn">Approve and send to hospital system</button>
-          <span id="saveMsg"></span>
-        </div>
-        <details><summary>Transcript</summary><div class="hint" id="speakerInfo"></div><div id="dialogue"></div></details>
       </div>
-      <div id="sentBox" class="hidden"><p class="ok" id="sentMsg"></p><button id="printBtn">Print patient summary</button></div>
-      <div class="callbox hidden" id="visitCalls"><h3 style="margin-top:0">Follow-up calls</h3><div id="visitCallList"></div></div>
-      <div class="actions hidden" id="withdrawRow" style="border-top:1px solid var(--line);padding-top:12px">
-        <button class="small" id="withdrawBtn">Patient withdrew consent</button><span class="hint" id="withdrawMsg"></span>
+
+      <div class="panel callbox hidden" id="visitCalls"><h2>Follow-up calls</h2><div id="visitCallList"></div></div>
+      <div class="withdraw hidden" id="withdrawRow">
+        <button class="small danger" id="withdrawBtn">Patient withdrew consent</button><span class="hint" id="withdrawMsg"></span>
       </div>
     </div>
+
     <!-- staff: visits without clinical content -->
-    <div class="card hidden" id="staffCard">
-      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Visits and follow-ups</h2>
-        <button class="small" id="staffRefresh">Refresh</button></div>
-      <div class="hint">Clinical notes are visible only to the doctor who saw the patient.</div>
-      <div class="scroll"><table class="grid"><thead><tr><th>When</th><th>Patient</th><th>MR</th><th>Phone</th><th>Doctor</th><th>Status</th><th>Follow-up due</th></tr></thead>
-        <tbody id="staffRows"></tbody></table></div>
-      <div class="hidden" id="staffCalls"><h3>Follow-up calls that need someone</h3><div id="staffCallList"></div></div>
+    <div class="page hidden" id="staffCard">
+      <div class="pagehead"><div><h1>Visits and follow-ups</h1>
+        <p>Clinical notes are visible only to the doctor who saw the patient.</p></div>
+        <div class="tools"><button class="small" id="staffRefresh">Refresh</button></div></div>
+      <div class="panel hidden" id="staffCalls" style="margin-bottom:16px"><h2>Calls that need someone</h2><p class="sub">Patients the assistant could not reach, or who asked for something.</p><div id="staffCallList"></div></div>
+      <div class="panel"><div class="scroll"><table class="grid"><thead><tr><th>When</th><th>Patient</th><th>MR</th><th>Phone</th><th>Doctor</th><th>Status</th><th>Follow-up due</th></tr></thead>
+        <tbody id="staffRows"></tbody></table></div></div>
     </div>
 
     <!-- follow-up calls -->
-    <div class="card hidden" id="callsCard">
-      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Follow-up calls</h2>
-        <span><label class="tick" style="display:inline-flex;gap:6px;margin:0 10px 0 0;color:var(--ink)"><input type="checkbox" id="callsAttention" style="width:auto"> Only those needing attention</label>
-        <button class="small" id="callsRefresh">Refresh</button></span></div>
-      <div class="hint" id="callsHint"></div>
-      <div id="callList"></div>
+    <div class="page hidden" id="callsCard">
+      <div class="pagehead"><div><h1>Follow-up calls</h1><p id="callsHint"></p></div>
+        <div class="tools"><label class="tick" style="margin:0"><input type="checkbox" id="callsAttention"> Only calls that need someone</label>
+        <button class="small" id="callsRefresh">Refresh</button></div></div>
+      <div class="panel"><div id="callList"></div></div>
     </div>
 
     <!-- doctor's voice sample -->
-    <div class="card hidden" id="voiceCard">
-      <h2>My voice sample</h2>
-      <p class="hint" style="font-size:14px">Read the text below aloud once (about 20 seconds). From then on the scribe recognises your voice
-        and labels your lines "Doctor" in the transcript, instead of guessing from the words. Only a voiceprint (a list of numbers,
-        encrypted) is kept, not the recording. You can delete it at any time.</p>
-      <p class="urdu" style="background:var(--bg);padding:10px 14px;border-radius:8px">میں ڈاکٹر ہوں اور یہ میری آواز کا نمونہ ہے۔ ہم روزانہ صبح نو بجے سے دوپہر دو بجے تک مریض دیکھتے ہیں۔ براہ کرم اپنی پرانی رپورٹیں اور دوائیں ساتھ لائیں۔ پانی زیادہ پئیں اور آرام کریں۔</p>
-      <div class="actions"><button class="primary" id="voiceRec">Record my voice sample</button>
-        <button class="small hidden" id="voiceDel">Delete my voiceprint</button><span id="voiceMsg"></span></div>
+    <div class="page narrow hidden" id="voiceCard">
+      <div class="pagehead"><div><h1>My voice sample</h1>
+        <p>Read the text below aloud once, about 20 seconds. After that the scribe recognises your voice and labels your lines "Doctor" in every transcript.</p></div></div>
+      <div class="panel">
+        <p class="voice-text urdu">میں ڈاکٹر ہوں اور یہ میری آواز کا نمونہ ہے۔ ہم روزانہ صبح نو بجے سے دوپہر دو بجے تک مریض دیکھتے ہیں۔ براہ کرم اپنی پرانی رپورٹیں اور دوائیں ساتھ لائیں۔ پانی زیادہ پئیں اور آرام کریں۔</p>
+        <div class="actions"><button class="primary" id="voiceRec">Record my voice sample</button>
+          <button class="small quiet hidden" id="voiceDel">Delete my voice sample</button><span id="voiceMsg"></span></div>
+        <p class="hint" style="margin-top:16px">Only a voiceprint is kept: a list of numbers, encrypted. The recording itself is deleted straight away.</p>
+      </div>
     </div>
 
     <!-- admin: compliance -->
-    <div class="card hidden" id="complianceCard">
-      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Compliance</h2>
-        <span><button class="small" id="purgeBtn">Apply retention now</button> <span id="purgeMsg"></span></span></div>
-      <div class="kv" id="complianceKv"></div>
+    <div class="page narrow hidden" id="complianceCard">
+      <div class="pagehead"><div><h1>Compliance</h1><p>How patient data is protected on this scribe, as it is set up right now.</p></div>
+        <div class="tools"><span id="purgeMsg"></span><button class="small" id="purgeBtn">Apply retention now</button></div></div>
+      <div class="panel"><div class="kv" id="complianceKv"></div></div>
     </div>
 
     <!-- admin: accounts -->
-    <div class="card hidden" id="usersCard">
-      <h2>Users</h2>
-      <div class="scroll"><table class="grid"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead>
-        <tbody id="userRows"></tbody></table></div>
-      <h3>Add a user</h3>
-      <div class="row">
-        <div><label for="nuName">Full name</label><input id="nuName" placeholder="e.g. Dr. Sana Malik"></div>
-        <div><label for="nuUser">Username</label><input id="nuUser" autocomplete="off"></div>
-        <div><label for="nuRole">Role</label><select id="nuRole"><option value="doctor">Doctor</option><option value="staff">Staff (reception, nursing)</option><option value="admin">Admin</option></select></div>
+    <div class="page hidden" id="usersCard">
+      <div class="pagehead"><div><h1>Users</h1><p>Doctors see their own patients' notes. Staff see visits and calls without clinical detail.</p></div></div>
+      <div class="panel"><div class="scroll"><table class="grid"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead>
+        <tbody id="userRows"></tbody></table></div></div>
+      <div class="panel">
+        <h2>Add a user</h2>
+        <div class="row">
+          <div><label for="nuName">Full name</label><input id="nuName" placeholder="e.g. Dr. Sana Malik"></div>
+          <div><label for="nuUser">Username</label><input id="nuUser" autocomplete="off"></div>
+          <div><label for="nuRole">Role</label><select id="nuRole"><option value="doctor">Doctor</option><option value="staff">Staff (reception, nursing)</option><option value="admin">Admin</option></select></div>
+        </div>
+        <div class="row2"><div><label for="nuPass">Starting password</label><input id="nuPass" type="password" autocomplete="new-password"><div class="hint">At least 10 characters, not containing the username.</div></div></div>
+        <div class="actions"><button class="primary" id="nuBtn">Add user</button><span id="nuMsg"></span></div>
       </div>
-      <div class="row2"><div><label for="nuPass">Starting password</label><input id="nuPass" type="password" autocomplete="new-password"><div class="hint">At least 10 characters, not containing the username.</div></div></div>
-      <div class="actions"><button class="primary" id="nuBtn">Add user</button><span id="nuMsg"></span></div>
     </div>
 
     <!-- admin: audit log -->
-    <div class="card hidden" id="auditCard">
-      <div class="actions" style="margin-top:0;justify-content:space-between"><h2 style="margin:0">Audit log</h2>
-        <span><button class="small" id="auditVerify">Check integrity</button> <span id="auditMsg"></span></span></div>
-      <div class="row2" style="margin-bottom:8px"><div><label for="auditSession">Visit id (optional)</label><input id="auditSession"></div></div>
-      <div class="scroll"><table class="grid"><thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Visit</th><th>Detail</th><th>From</th></tr></thead>
-        <tbody id="auditRows"></tbody></table></div>
+    <div class="page hidden" id="auditCard">
+      <div class="pagehead"><div><h1>Audit log</h1><p>Every time someone opens, changes or sends a note. Entries are chained, so an edit to the log shows up.</p></div>
+        <div class="tools"><span id="auditMsg"></span><button class="small" id="auditVerify">Check the log is intact</button></div></div>
+      <div class="panel">
+        <div class="row2" style="margin:-12px 0 8px"><div><label for="auditSession">Show one visit only (visit id)</label><input id="auditSession"></div></div>
+        <div class="scroll"><table class="grid"><thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Visit</th><th>Detail</th><th>From</th></tr></thead>
+          <tbody id="auditRows"></tbody></table></div>
+      </div>
     </div>
-  </section>
-</main>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -325,18 +733,18 @@ async function api(path, opts = {}) {
   return body;
 }
 
-const CARDS = ["loginCard", "startCard", "recCard", "noteCard", "staffCard", "usersCard", "auditCard", "callsCard", "voiceCard", "complianceCard"];
+const CARDS = ["loginCard", "homeCard", "startCard", "recCard", "noteCard", "staffCard", "usersCard", "auditCard", "callsCard", "voiceCard", "complianceCard"];
 function show(card) {
   for (const c of CARDS) $(c).classList.toggle("hidden", c !== card);
   document.querySelectorAll("#adminNav button").forEach(b => b.classList.toggle("on",
-    b.dataset.view === card || (b.dataset.view === "visits" && ["startCard", "noteCard", "recCard"].includes(card))));
+    b.dataset.view === card || (b.dataset.view === "visits" && ["homeCard", "startCard", "noteCard", "recCard"].includes(card))));
 }
 function showLogin() {
   clearInterval(poll); show("loginCard");
   const users = me?.mode === "users";
   $("userLoginForm").classList.toggle("hidden", !users);
   $("loginForm").classList.toggle("hidden", users); $("codeTitle").classList.toggle("hidden", users);
-  $("aside").classList.add("hidden"); $("who").classList.add("hidden");
+  $("aside").classList.add("hidden"); $("who").classList.add("hidden"); document.body.classList.add("no-rail");
   (users ? $("loginUser") : $("loginCode")).focus();
 }
 $("loginForm").onsubmit = async ev => {
@@ -416,7 +824,8 @@ $("startBtn").onclick = async () => {
     recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
     recorder.onstop = () => { stream.getTracks().forEach(t => t.stop()); sendAudio(new Blob(chunks, { type: recorder.mimeType })); };
     recorder.start(5000);
-    $("recTitle").textContent = `Recording: ${current.patient.name}`;
+    startWave(stream);
+    $("recTitle").textContent = current.patient.name;
     t0 = Date.now(); tick = setInterval(() => {
       const s = Math.floor((Date.now() - t0) / 1000);
       $("timer").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -428,7 +837,52 @@ $("startBtn").onclick = async () => {
   } finally { $("startBtn").disabled = false; }
 };
 
-$("stopBtn").onclick = () => { clearInterval(tick); $("stopBtn").disabled = true; recorder.stop(); };
+$("stopBtn").onclick = () => { clearInterval(tick); stopWave(); $("stopBtn").disabled = true; recorder.stop(); };
+
+// Live level meter while recording: the doctor can see the microphone is hearing the room.
+// One requestAnimationFrame loop on a canvas, stopped with the recording.
+let wave = null;
+function startWave(stream) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const an = ctx.createAnalyser(); an.fftSize = 1024; an.smoothingTimeConstant = 0.6;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const cv = $("wave"), g = cv.getContext("2d"), buf = new Uint8Array(an.fftSize);
+    const dpr = window.devicePixelRatio || 1;
+    const fit = () => { cv.width = cv.clientWidth * dpr; cv.height = cv.clientHeight * dpr; };
+    fit(); addEventListener("resize", fit);
+    const BARS = 96, hist = new Array(BARS).fill(0);
+    let last = 0, raf = 0, level = 0;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // The hero ring from the home screen, alive: lime bars round the timer, newest at the top,
+    // older sound travelling clockwise, and a soft glow that follows the loudness.
+    const draw = t => {
+      raf = requestAnimationFrame(draw);
+      if (t - last < 50) return; last = t;
+      if (cv.width !== Math.round(cv.clientWidth * dpr)) fit();
+      an.getByteTimeDomainData(buf);
+      let peak = 0; for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+      const v = Math.min(1, Math.pow(peak / 64, 0.7));
+      hist.shift(); hist.push(v); level += (v - level) * 0.25;
+      const W = cv.width, H = cv.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.31;
+      g.clearRect(0, 0, W, H);
+      g.fillStyle = "#1a2333"; g.beginPath(); g.arc(cx, cy, R * 0.92, 0, Math.PI * 2); g.fill();
+      const glow = g.createRadialGradient(cx, cy, R * 0.6, cx, cy, R * (1.25 + level * 0.3));
+      glow.addColorStop(0, `rgba(212,243,107,${0.08 + level * 0.22})`); glow.addColorStop(1, "rgba(212,243,107,0)");
+      g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, R * (1.25 + level * 0.3), 0, Math.PI * 2); g.fill();
+      g.lineCap = "round"; g.lineWidth = Math.max(3, 4 * dpr);
+      for (let i = 0; i < BARS; i++) {
+        const a = -Math.PI / 2 + (i / BARS) * Math.PI * 2, val = hist[BARS - 1 - i];
+        const r0 = R + 10 * dpr, len = 4 * dpr + val * R * 0.38;
+        g.strokeStyle = i === 0 ? "#ef4444" : `rgba(212,243,107,${0.25 + 0.75 * (1 - i / BARS)})`;
+        g.beginPath(); g.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * (r0 + len), cy + Math.sin(a) * (r0 + len)); g.stroke();
+      }
+    };
+    if (!still) raf = requestAnimationFrame(draw);
+    wave = { ctx, stop: () => { cancelAnimationFrame(raf); removeEventListener("resize", fit); } };
+  } catch { wave = null; }
+}
+function stopWave() { if (wave) { wave.stop(); wave.ctx.close().catch(() => {}); wave = null; } }
 
 $("fileIn").onchange = async () => {
   const f = $("fileIn").files[0]; if (!f) return;
@@ -465,20 +919,19 @@ async function uploadPending() {
 $("reuploadBtn").onclick = uploadPending;
 
 // ---------------- review ----------------
+// Urdu typed (or written by the AI) in any note field reads right to left
+document.querySelectorAll("#editor input, #editor textarea").forEach(x => { if (x.id !== "nUrdu") x.dir = "auto"; });
 function grow(t) { t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; }
 document.querySelectorAll("#editor textarea").forEach(t => t.addEventListener("input", () => grow(t)));
 
 function fill(n) {
   requestAnimationFrame(() => document.querySelectorAll("#editor textarea").forEach(grow));
   $("nChief").value = n.chief_complaint; $("nHistory").value = n.history; $("nExam").value = n.examination;
-  $("nSymptoms").value = n.symptoms.map(s => [s.name, s.present ? "present" : "absent", s.duration || "", s.detail || ""].join(" | ")).join("\n");
-  $("nAssess").value = n.assessment.map(d => [d.name, d.certainty, d.icd10 || ""].join(" | ")).join("\n");
-  $("nMeds").value = n.medications.map(m => [m.name, m.dose || "", m.frequency || "", m.duration || "", m.instructions || ""].join(" | ")).join("\n");
-  $("nTests").value = n.tests_ordered.join("\n"); $("nAdvice").value = n.advice.join("\n"); $("nFlags").value = n.red_flags.join("\n");
+  setRows("sym", n.symptoms); setRows("dx", n.assessment); setRows("med", n.medications);
+  $("nTests").value = n.tests_ordered.join("\n"); $("nAdvice").value = n.advice.join("\n"); $("nFlags").value = n.red_flags.map(plain).join("\n");
   $("nFuDays").value = n.follow_up.needed && n.follow_up.in_days != null ? n.follow_up.in_days : "";
   $("nFuReason").value = n.follow_up.reason || ""; $("nUrdu").value = n.patient_summary_urdu;
-  const u = $("uncertain"); u.classList.toggle("hidden", !n.uncertain.length);
-  u.querySelector("ul").replaceChildren(...n.uncertain.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+  showUncertain(n.uncertain);
   renderQuestions(n.questions || []);
   const sp = current?.speakers;
   $("speakerInfo").textContent = !sp ? "Speakers worked out by the AI from the words."
@@ -487,10 +940,110 @@ function fill(n) {
     : `Speakers told apart by voice (${sp.speakers}); the AI decided which voice is the doctor.`
       + (sp.doctor_match != null ? ` Your voice sample did not match well (${sp.doctor_match}).` : " Record a voice sample to have your lines labelled for certain.");
   $("dialogue").replaceChildren(...n.dialogue.map(t => {
-    const p = document.createElement("p"); p.className = "turn";
-    const b = document.createElement("b"); b.textContent = t.speaker === "doctor" ? "Doctor: " : t.speaker === "patient" ? "Patient: " : "Other: ";
-    p.append(b, t.text); return p;
+    const p = document.createElement("p"); p.className = `turn ${t.speaker}`;
+    const b = document.createElement("b"); b.textContent = t.speaker === "doctor" ? "Doctor" : t.speaker === "patient" ? "Patient" : "Someone else";
+    const txt = el("span", t.text, /[\u0600-\u06FF]/.test(t.text) ? "said ur" : "said"); txt.dir = "auto";
+    p.append(b, txt); return p;
   }));
+}
+
+// "Please check" list. Medicine names the scribe does not recognise come with a one-click fix
+// ("Use Paracetamol") that changes the name in the Medicines box; the doctor still saves and approves.
+const FORM_WORDS = /^(tab|tabs|tablet|tablets|cap|caps|capsule|capsules|syp|syrup|susp|suspension|drop|drops|inj|injection|cream|ointment|gel|inhaler|sachet|spray)$/i;
+const MED_HINT = /^Medicine name: "(.+)" is not in the medicine list\. Did you mean (.+?)\?/;
+function showUncertain(list) {
+  const u = $("uncertain"); u.classList.toggle("hidden", !list.length);
+  u.querySelector("ul").replaceChildren(...list.map(t => {
+    const li = el("li"); li.dataset.text = t;
+    const m = t.match(MED_HINT);
+    li.append(m ? t.replace(/^Medicine name: /, "") : t);
+    if (m && me?.role !== "admin" && current?.status !== "sent") {
+      const b = el("button", `Use ${m[2]}`, "small fix"); b.type = "button";
+      b.onclick = () => {
+        const forms = m[1].split(/\s+/).filter(w => FORM_WORDS.test(w));      // keep "syrup", "tablet"...
+        const fixed = [m[2], ...forms].join(" ");
+        document.querySelectorAll('#medRows input[data-k="name"]').forEach(i => {
+          if (i.value.trim() === m[1]) { i.value = fixed; i.closest(".erow").classList.add("flash"); }
+        });
+        li.remove(); if (!u.querySelector("li")) u.classList.add("hidden");
+        toast(`Changed to ${fixed}. Save or approve to keep it.`);
+      };
+      li.append(" ", b);
+    }
+    return li;
+  }));
+}
+
+// ---------------- row editors: symptoms, diagnoses, medicines ----------------
+// One row per item with its own fields, instead of "name | dose | ..." text. Dropdowns give exact
+// values, so nothing typed can silently change the clinical meaning.
+const ROWBOX = { sym: "symRows", dx: "dxRows", med: "medRows" };
+const ROWHEAD = { sym: ["Symptom", "", "How long", "Detail"], dx: ["Diagnosis", "Certainty", "ICD-10"],
+                  med: ["Medicine", "Dose", "How often", "How long"] };
+function rowEl(kind, v = {}) {
+  const r = el("div", null, `erow erow-${kind}`);
+  const inp = (k, ph, val) => { const i = el("input"); i.dataset.k = k; i.placeholder = ph; i.value = val ?? ""; i.dir = "auto";
+                                i.setAttribute("aria-label", ph); i.autocomplete = "off"; return i; };
+  const sel = (k, label, opts, val) => { const x = el("select"); x.dataset.k = k; x.setAttribute("aria-label", label);
+                                         opts.forEach(([v, t]) => x.append(new Option(t, v))); x.value = val; return x; };
+  if (kind === "sym") r.append(inp("name", "Symptom", v.name),
+    sel("present", "Present or absent", [["true", "Present"], ["false", "Absent"]], String(v.present ?? true)),
+    inp("duration", "How long", v.duration), inp("detail", "Detail", v.detail));
+  if (kind === "dx") r.append(inp("name", "Diagnosis", v.name),
+    sel("certainty", "Certainty", [["confirmed", "Confirmed"], ["suspected", "Suspected"], ["ruled_out", "Ruled out"]], v.certainty || "suspected"),
+    inp("icd10", "ICD-10", v.icd10));
+  if (kind === "med") r.append(inp("name", "Medicine", v.name), inp("dose", "Dose", v.dose),
+    inp("frequency", "How often", v.frequency), inp("duration", "How long", v.duration), inp("instructions", "Instructions", v.instructions));
+  const sel0 = r.querySelector("select");
+  if (sel0) { const mark = () => { r.dataset.val = sel0.value; }; sel0.addEventListener("change", mark); mark(); }
+  const del = el("button", null, "row-del"); del.type = "button"; del.setAttribute("aria-label", "Remove");
+  del.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  del.onclick = () => { r.remove(); rowsChanged(kind); };
+  r.append(del);
+  return r;
+}
+function rowsChanged(kind) {
+  const box = $(ROWBOX[kind]), n = box.querySelectorAll(".erow").length;
+  box.classList.toggle("empty", !n);
+  let head = box.querySelector(".erow-head");
+  if (n && !head) {
+    head = el("div", null, `erow erow-head erow-${kind}`);
+    ROWHEAD[kind].forEach(t => head.append(el("span", t))); head.append(el("span"));
+    box.prepend(head);
+  } else if (!n && head) head.remove();
+}
+const plain = t => (t || "").replace(/_/g, " ");
+function setRows(kind, list) { $(ROWBOX[kind]).replaceChildren(...list.map(v => rowEl(kind, { ...v, name: plain(v.name) }))); rowsChanged(kind); }
+function getRows(kind) {
+  return [...$(ROWBOX[kind]).querySelectorAll(".erow:not(.erow-head)")]
+    .map(r => Object.fromEntries([...r.querySelectorAll("[data-k]")].map(i => [i.dataset.k, i.value.trim()])))
+    .filter(o => o.name);
+}
+document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => {
+  const r = rowEl(b.dataset.add); $(ROWBOX[b.dataset.add]).append(r); rowsChanged(b.dataset.add); r.querySelector("input").focus();
+});
+
+// ---------------- small things: avatars, toasts, time ----------------
+const TINTS = [["#ffd9c7", "#7a4a35"], ["#cfe8ff", "#1d5a8c"], ["#c9f0dc", "#1f6b47"], ["#dcd6ff", "#4b3f99"],
+               ["#e9f8b8", "#3d4a10"], ["#ffe1ec", "#8c2f55"]];
+function avatar(name, cls = "") {
+  const parts = (name || "?").replace(/^(dr|mr|mrs|ms)\.?\s+/i, "").trim().split(/\s+/);
+  const ini = ((parts[0] || "?")[0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+  let h = 0; for (const c of name || "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const [bg, fg] = TINTS[h % TINTS.length];
+  const a = el("span", ini, `av ${cls}`.trim()); a.style.background = bg; a.style.color = fg; a.setAttribute("aria-hidden", "true");
+  return a;
+}
+let toastTimer = null;
+function toast(text, kind = "") {
+  const t = $("toast"); t.textContent = text; t.className = `toast show ${kind}`.trim();
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = "toast"; }, 3200);
+}
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "just now"; if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60); if (h < 24) return `${h} h ago`;
+  return new Date(iso).toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
 // ---------------- after-visit questions ----------------
@@ -499,7 +1052,7 @@ function renderQuestions(qs) {
   $("qa").classList.toggle("hidden", !qs.length);
   $("qaList").replaceChildren(...qs.map(q => {
     const box = el("div", null, "q"); box.dataset.id = q.id;
-    box.append(el("div", q.question)); if (q.why) box.append(el("div", q.why, "why"));
+    box.append(el("div", q.question)); if (q.why && /\s/.test(q.why.trim())) box.append(el("div", q.why, "why"));   // skip bare field names
     const row = el("div", null, "qrow");
     let input;
     if (q.answer_type === "yes_no" || q.answer_type === "choice") {
@@ -570,41 +1123,25 @@ $("reviseBtn").onclick = async () => {
     await save();
     const s = await api(`/api/sessions/${current.id}/revise`, { method: "POST" });
     current = s; fill(s.note); qaDirty = false;
-    m.className = "ok"; m.textContent = "Note updated. Check the changes before approving.";
+    m.className = "ok"; m.textContent = "Note updated. Check the changes before approving."; toast("Your answers are in the note");
   } catch (e) { m.className = "err"; m.textContent = e.message; }
   b.disabled = false;
 };
-
-// Words the doctor may type; anything else stops the save with a message instead of
-// silently changing the clinical meaning (e.g. "Ruled out" turning into "suspected").
-const CERTAINTY = { confirmed: "confirmed", definite: "confirmed", yes: "confirmed",
-  suspected: "suspected", provisional: "suspected", likely: "suspected", probable: "suspected", possible: "suspected", "": "suspected",
-  ruled_out: "ruled_out", excluded: "ruled_out", not: "ruled_out", no: "ruled_out" };
-const PRESENT = { present: true, yes: true, y: true, positive: true, "+": true, "": true,
-  absent: false, no: false, n: false, denied: false, denies: false, none: false, negative: false, not_present: false, "-": false };
-const key = v => v.toLowerCase().replace(/[.\s-]+/g, "_").replace(/^_+|_+$/g, "");
-function pick(table, value, what, line) {
-  const k = key(value);
-  if (!(k in table)) throw new Error(`${what} "${value}" not understood in: ${line}`);
-  return table[k];
-}
 
 function collect() {
   const days = $("nFuDays").value.trim();
   const reason = $("nFuReason").value.trim();
   return {
     chief_complaint: $("nChief").value.trim(), history: $("nHistory").value.trim(), examination: $("nExam").value.trim(),
-    symptoms: lines($("nSymptoms").value).map(l => { const [name, p, duration, detail] = cells(l, 4);
-      return { name, present: pick(PRESENT, p, "Present/absent", l), duration: orNull(duration), detail: orNull(detail) }; }),
-    assessment: lines($("nAssess").value).map(l => { const [name, c, icd10] = cells(l, 3);
-      return { name, certainty: pick(CERTAINTY, c, "Certainty", l), icd10: orNull(icd10) }; }),
-    medications: lines($("nMeds").value).map(l => { const [name, dose, frequency, duration, instructions] = cells(l, 5);
-      return { name, dose: orNull(dose), frequency: orNull(frequency), duration: orNull(duration), instructions: orNull(instructions) }; }),
+    symptoms: getRows("sym").map(o => ({ name: o.name, present: o.present !== "false", duration: orNull(o.duration), detail: orNull(o.detail) })),
+    assessment: getRows("dx").map(o => ({ name: o.name, certainty: o.certainty || "suspected", icd10: orNull(o.icd10) })),
+    medications: getRows("med").map(o => ({ name: o.name, dose: orNull(o.dose), frequency: orNull(o.frequency),
+                                            duration: orNull(o.duration), instructions: orNull(o.instructions) })),
     tests_ordered: lines($("nTests").value), advice: lines($("nAdvice").value), red_flags: lines($("nFlags").value),
     // a reason without a date still means "follow-up needed"
     follow_up: { needed: days !== "" || reason !== "", in_days: days === "" ? null : Number(days), reason: orNull(reason) },
     patient_summary_urdu: $("nUrdu").value.trim(),
-    uncertain: [...$("uncertain").querySelectorAll("li")].map(li => li.textContent),
+    uncertain: [...$("uncertain").querySelectorAll("li")].map(li => li.dataset.text),
     dialogue: current?.note?.dialogue || [],
     questions: questionsWithAnswers(),
   };
@@ -615,7 +1152,7 @@ async function save() {
 }
 
 $("saveBtn").onclick = async () => {
-  try { await save(); $("saveMsg").className = "ok"; $("saveMsg").textContent = "Saved"; }
+  try { await save(); showUncertain(current.note.uncertain); $("saveMsg").textContent = ""; toast("Draft saved"); }
   catch (e) { $("saveMsg").className = "err"; $("saveMsg").textContent = e.message; }
 };
 let warnedUnapplied = false;
@@ -626,7 +1163,8 @@ $("approveBtn").onclick = async () => {
     return;
   }
   $("approveBtn").disabled = true;
-  try { await save(); render(await api(`/api/sessions/${current.id}/approve`, { method: "POST" })); }
+  try { await save(); render(await api(`/api/sessions/${current.id}/approve`, { method: "POST" }));
+        if (current.status === "sent") toast("Approved and sent to the hospital system", "good"); }
   catch (e) { $("saveMsg").className = "err"; $("saveMsg").textContent = e.message; }
   $("approveBtn").disabled = false; loadRecent(); loadQuality();
 };
@@ -648,25 +1186,54 @@ let viewing = null;           // the consultation on screen; late answers for ot
 function render(s) {
   if (viewing && s.id !== viewing) return;
   current = s;
-  $("noteTitle").textContent = `${s.patient.name} · ${s.patient.mrn} · ${s.doctor}`;
-  const idx = STEPS.findIndex(([k]) => k === (s.status === "sending" || s.status === "send_failed" ? "review" : s.status));
+  $("noteTitle").textContent = s.patient.name; $("noteAvatar").replaceChildren(avatar(s.patient.name, "xl"));
+  const nt = s.note;
+  $("vtiles").classList.toggle("hidden", !nt);
+  if (nt) {
+    const dx = nt.assessment?.[0], meds = nt.medications || [], fu = nt.follow_up || {};
+    $("vtiles").replaceChildren(...[["peach", "Complaint", nt.chief_complaint || "Not recorded"],
+      ["sky", "Assessment", dx ? `${dx.name.replace(/_/g, " ")}${dx.certainty ? ", " + dx.certainty.replace("_", " ") : ""}` : "None yet"],
+      ["mint", "Medicines", meds.length ? meds.map(m => m.name).join(", ") : "None"],
+      ["lav", "Follow-up", fu.needed && fu.in_days != null ? `In ${fu.in_days} day${fu.in_days === 1 ? "" : "s"}` : "Not needed"]]
+      .map(([c, k, v]) => { const t = el("div", null, `vt ${c}`); const b = el("b", v); b.dir = "auto"; if (/[\u0600-\u06FF]/.test(v)) b.style.cssText = "font-family:var(--ur);font-weight:500;font-size:14px;line-height:2"; t.append(el("span", k), b); return t; }));
+  }
+  $("noteMeta").textContent = [s.patient.mrn, s.patient.age != null ? `${s.patient.age} years` : null, s.doctor,
+    new Date(s.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(", ");
+  const idx = STEPS.findIndex(([k]) => k === (s.status === "sending" || s.status === "send_failed" ? "review"
+    : s.status === "waiting_for_audio" ? "transcribing" : s.status));
+  $("steps").classList.toggle("hidden", ["failed", "withdrawn"].includes(s.status));
   $("steps").replaceChildren(...STEPS.map(([k, label], i) => {
-    const li = document.createElement("li"); li.textContent = label;
-    li.className = i < idx || s.status === "sent" ? "done" : i === idx ? "on" : ""; return li;
+    const li = el("li"), n = el("span", String(i + 1), "n");
+    if (i < idx || s.status === "sent") n.textContent = "✓";
+    li.append(n, label);
+    li.className = i < idx || s.status === "sent" ? "done" : i === idx ? "on" : "";
+    if (i === idx && ["transcribing", "drafting", "sending"].includes(s.status)) li.classList.add("busy");
+    return li;
   }));
+  const busy = { waiting_for_audio: ["Waiting for the recording", "Uploading the audio from this browser."],
+                 transcribing: ["Listening to the recording", "Turning speech into text and telling the voices apart."],
+                 drafting: ["Writing the note", "The AI is drafting the note from the conversation. This takes about a minute."],
+                 sending: ["Sending to the hospital system", ""] }[s.status];
+  $("workingBox").classList.toggle("hidden", !busy);
+  if (busy) { $("workingTitle").textContent = busy[0]; $("workingSub").textContent = busy[1]; }
   $("noteErr").textContent = s.error || "";
   $("retryRow").classList.toggle("hidden", s.status !== "failed");
   const editable = s.status === "review" || s.status === "send_failed";
-  $("editor").classList.toggle("hidden", !editable);
+  const readOnlyNote = s.status === "sent" && s.note;
+  $("editor").classList.toggle("hidden", !(editable || readOnlyNote));
   $("sentBox").classList.toggle("hidden", s.status !== "sent");
-  if (s.status === "sent") $("sentMsg").textContent = `Sent to the hospital system (${s.erp_reference}).`;
+  if (s.status === "sent") {
+    $("sentMsg").textContent = `Signed and sent to the hospital system as ${s.erp_reference}.`;
+    $("sealRef").textContent = s.erp_reference || "";
+    $("sealDate").textContent = new Date(s.sent_at || s.created_at).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+  }
   $("withdrawRow").classList.toggle("hidden", !["review", "send_failed", "sent", "failed", "waiting_for_audio"].includes(s.status)
     || !(me?.role === "doctor" || can("edit_any") || can("compliance")));
   $("withdrawBtn").textContent = "Patient withdrew consent"; withdrawArmed = false;
   if (s.status === "withdrawn") $("noteErr").textContent = "Consent withdrawn: the recording, transcript and note were deleted."
     + (s.error ? " " + s.error : "");
   loadVisitCalls(s);
-  if (editable && s.note && !$("editor").dataset.filled) { fill(s.note); $("editor").dataset.filled = "1"; }
+  if ((editable || readOnlyNote) && s.note && !$("editor").dataset.filled) { fill(s.note); $("editor").dataset.filled = "1"; }
   lockForReadOnly();
 }
 
@@ -679,7 +1246,7 @@ $("withdrawBtn").onclick = async () => {
 
 async function loadVisitCalls(s) {
   const box = $("visitCalls");
-  if (s.status !== "sent" && s.status !== "withdrawn") { box.classList.add("hidden"); return; }
+  if (!me?.calls || (s.status !== "sent" && s.status !== "withdrawn")) { box.classList.add("hidden"); return; }
   const list = await api(`/api/sessions/${s.id}/calls`).catch(() => []);
   if (viewing !== s.id) return;
   box.classList.toggle("hidden", !list.length);
@@ -699,30 +1266,108 @@ function watch() {
 
 async function openSession(id) {
   qaDirty = false; warnedUnapplied = false; $("qaMsg").textContent = "";
-  clearInterval(poll); viewing = id; delete $("editor").dataset.filled; $("saveMsg").textContent = "";
+  clearInterval(poll); viewing = id; markRecent(); delete $("editor").dataset.filled; $("saveMsg").textContent = "";
   $("uploadRow").classList.toggle("hidden", !(pending && pending.sid === id));
   show("noteCard");
   render(await api(`/api/sessions/${id}`));
   if (["transcribing", "drafting", "sending", "waiting_for_audio"].includes(current.status)) watch();
 }
 
+let recentItems = [], tokens = {};
+// OPD token: the visit's place in the order patients were seen (oldest is 01)
+const tokenOf = id => tokens[id] || "--";
 async function loadRecent() {
-  const items = await api("/api/sessions?limit=30").catch(() => []);
+  const items = recentItems = await api("/api/sessions?limit=30").catch(() => []);
+  tokens = {}; [...items].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+    .forEach((s, i) => { tokens[s.id] = String(i + 1).padStart(2, "0"); });
+  renderHome(items);
   const label = { waiting_for_audio: "not recorded", transcribing: "listening", drafting: "writing", review: "needs review",
                   sending: "sending", sent: "sent", send_failed: "not sent", failed: "failed", withdrawn: "consent withdrawn" };
+  if (!items.length) { $("recent").replaceChildren(el("li", "No consultations yet. Start one above.", "empty-rail")); return; }
+  const today = new Date().toDateString();
   $("recent").replaceChildren(...items.map(s => {
-    const li = document.createElement("li"); li.textContent = s.patient.name;
-    const sm = document.createElement("small");
-    sm.textContent = `${new Date(s.created_at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })} · ${label[s.status]}`;
-    li.append(sm); li.onclick = () => openSession(s.id); return li;
+    const li = document.createElement("li"); li.dataset.status = s.status; li.dataset.id = s.id;
+    li.classList.toggle("on", s.id === viewing);
+    li.append(avatar(s.patient.name));
+    li.append(el("span", s.patient.name, "nm"));
+    const d = new Date(s.created_at);
+    const t = d.toDateString() === today ? d.toLocaleTimeString([], { timeStyle: "short" }) : d.toLocaleDateString([], { day: "numeric", month: "short" });
+    li.append(el("small", `${t}, ${label[s.status]}`));
+    li.tabIndex = 0; li.onkeydown = e => { if (e.key === "Enter") openSession(s.id); };
+    li.onclick = () => openSession(s.id); return li;
   }));
 }
+// The doctor's day as a bento: what needs a signature, what went out, this week's work, and the queue.
+function renderHome(items) {
+  const hour = new Date().getHours();
+  const who = (me?.user?.name || $("doctor").value.trim()).replace(/^(Dr\.?\s+)?(\S+).*$/i, (m, d, f) => d ? `Dr. ${f}` : f);
+  $("homeHello").textContent = `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}${who ? ", " + who : ""}`;
+  $("homeDate").textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+  const review = items.filter(s => ["review", "send_failed"].includes(s.status));
+  const busy = items.filter(s => ["transcribing", "drafting", "sending", "waiting_for_audio"].includes(s.status));
+  const sent = items.filter(s => s.status === "sent");
+  // this week, Monday first
+  const now = new Date(), monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const week = items.filter(s => new Date(s.created_at) >= monday);
+  const signedWeek = week.filter(s => s.status === "sent").length;
+  $("ringNum").textContent = week.length ? `${signedWeek} of ${week.length}` : "0";
+  $("ringLab").textContent = week.length ? "notes signed this week" : "consultations this week";
+  $("homeRing").style.setProperty("--p", `${week.length ? Math.round(100 * signedWeek / week.length) : 0}%`);
+  $("statWait").replaceChildren(String(review.length), el("small", review.length === 1 ? "note" : "notes"));
+  const oldest = review.map(s => s.ready_at || s.created_at).sort()[0];
+  $("statWaitSub").textContent = review.length ? `oldest ${ago(oldest)}` : "all caught up";
+  $("statSent").replaceChildren(String(sent.length), el("small", "in the list"));
+  const lastSent = [...sent].sort((x, y) => (y.sent_at || "").localeCompare(x.sent_at || ""))[0];
+  $("statSentSub").textContent = lastSent ? `last: ${lastSent.erp_reference || lastSent.patient.name}` : "none yet";
+  const perDay = [0, 0, 0, 0, 0, 0, 0]; week.forEach(s => perDay[(new Date(s.created_at).getDay() + 6) % 7]++);
+  const top = Math.max(1, ...perDay), today = (now.getDay() + 6) % 7;
+  $("weekBars").replaceChildren(...perDay.map((n, i) => { const b = el("i", null, i === today ? "on" : n ? "has" : ""); b.style.height = `${8 + 92 * n / top}%`;
+    b.title = `${n} consultation${n === 1 ? "" : "s"}`; return b; }));
+  const times = items.filter(s => s.ready_at).map(s => (new Date(s.ready_at) - new Date(s.created_at)) / 1000).filter(t => t > 0 && t < 3 * 3600);
+  if (times.length) { const avg = times.reduce((a, b) => a + b, 0) / times.length;
+    $("statTime").replaceChildren(`${Math.floor(avg / 60)}:${String(Math.round(avg % 60)).padStart(2, "0")}`, el("small", "min")); }
+  else $("statTime").textContent = "--";
+  // the queue: notes to sign first, then in progress, then sent
+  const queue = [...review, ...busy, ...sent].slice(0, 6);
+  $("queueLab").textContent = review.length ? `${review.length} to sign` : "Recent";
+  $("homeReviewList").replaceChildren(...(queue.length ? queue.map(s => {
+    const r = el("button", null, "prow"); r.type = "button"; r.onclick = () => openSession(s.id);
+    const nm = el("div"); nm.append(el("b", s.patient.name),
+      el("small", [s.patient.mrn, s.patient.age != null ? `${s.patient.age} y` : null, s.patient.sex].filter(Boolean).join(" · ")));
+    const cc = el("span", busy.includes(s) ? { transcribing: "Listening to the recording", drafting: "Writing the note", sending: "Sending",
+      waiting_for_audio: "Waiting for the recording" }[s.status] : (s.note?.chief_complaint || "No complaint recorded"), "cc"); cc.dir = "auto";
+    if (/[\u0600-\u06FF]/.test(cc.textContent)) cc.style.fontFamily = "var(--ur)";
+    const checks = (s.note?.uncertain || []).length;
+    const chip = s.status === "send_failed" ? el("span", "Not sent", "chip bad") : review.includes(s) ? el("span", checks ? `${checks} to check` : "Ready to sign", checks ? "chip warn" : "chip")
+      : busy.includes(s) ? el("span", "In progress", "chip busy") : el("span", "Sent", "chip good");
+    r.append(avatar(s.patient.name, "lg"), nm, cc, chip, el("span", review.includes(s) ? "Review" : "Open", review.includes(s) ? "go2" : "go2 soft"));
+    return r;
+  }) : [el("p", "No consultations yet. Start one when the patient is seated.", "emptyline")]));
+  const last = items.find(s => s.note?.dialogue?.length);
+  const body = $("lastRecBody");
+  if (!last) body.replaceChildren(el("p", "The first lines of your latest consultation will show here.", "emptyline"));
+  else {
+    const line = last.note.dialogue.find(t => t.speaker !== "doctor") || last.note.dialogue[0];
+    const q = el("p", line.text, /[\u0600-\u06FF]/.test(line.text) ? "ur" : ""); q.dir = "auto";
+    const sp = last.speakers; body.replaceChildren(q, el("small", [last.patient.name, sp?.method === "voice" ? `${sp.speakers} voices told apart` : null,
+      ago(last.ready_at || last.created_at)].filter(Boolean).join(" · ")));
+  }
+}
+$("homeStart").onclick = () => $("newBtn").click();
+
+function markRecent() { document.querySelectorAll("#recent li[data-id]").forEach(li => li.classList.toggle("on", li.dataset.id === viewing)); }
+
+// the problem panel shows itself whenever there is an error, a retry or a failed upload to offer
+const syncProblem = () => $("problemBox").classList.toggle("hidden",
+  !$("noteErr").textContent && $("retryRow").classList.contains("hidden") && $("uploadRow").classList.contains("hidden"));
+for (const id of ["noteErr", "retryRow", "uploadRow"])
+  new MutationObserver(syncProblem).observe($(id), { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class"] });
 
 $("newBtn").onclick = () => { clearInterval(poll); current = null;
   for (const id of ["pName", "pMrn", "pAge", "pPhone", "gName", "gRel"]) $(id).value = ""; $("pSex").value = "";
   for (const id of ["consent", "consentDoctor", "consentCalls"]) $(id).checked = false;
   $("consentBy").value = "patient"; $("consentBy").onchange();
-  $("history").classList.add("hidden"); viewing = null; show("startCard"); };
+  $("history").classList.add("hidden"); viewing = null; markRecent(); show("startCard"); };
 // ---------------- previous visits for this MR number ----------------
 function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
 async function showHistory() {
@@ -764,8 +1409,11 @@ async function boot() {
   if (me.user) { const b = el("b", me.user.name); $("whoName").append(b, ` · ${me.user.role}`); }
   else $("whoName").textContent = me.mode === "code" ? "Shared access code" : "";
   const staffOnly = me.role === "staff";
-  $("aside").classList.toggle("hidden", staffOnly);
-  const navOn = b => { const n = b.dataset.need; return !n || (n === "calls" ? (can("calls_all") || can("calls_own")) : can(n)); };
+  $("aside").classList.remove("hidden"); document.body.classList.remove("no-rail");
+  for (const id of ["recentTitle", "recent"]) $(id).closest(".scrollpane, h2").classList.toggle("hidden", staffOnly);
+  $("brandSub").textContent = { doctor: "Consultation notes", staff: "Front desk", admin: "Administration" }[me.role] || "Consultation notes";
+  const navOn = b => { const n = b.dataset.need;
+    return !n || (n === "calls" ? me.calls && (can("calls_all") || can("calls_own")) : can(n)); };
   document.querySelectorAll("#adminNav button").forEach(b => b.classList.toggle("hidden", !navOn(b)));
   $("adminNav").classList.toggle("hidden", !(can("users") || me.role === "doctor"));
   if (can("record")) loadConsentText();
@@ -774,7 +1422,7 @@ async function boot() {
   if (me.role === "doctor") { $("doctor").value = me.user.name; $("doctor").readOnly = true; }
   else $("doctor").readOnly = false;
   if (staffOnly) { show("staffCard"); loadStaff(); return; }
-  if (can("record")) show("startCard");
+  if (can("record")) show("homeCard");
   else { show("staffCard"); loadStaff(); }
   loadRecent(); if (can("stats")) loadQuality();
 }
@@ -791,7 +1439,7 @@ document.querySelectorAll("#adminNav button").forEach(b => b.onclick = () => {
   const v = b.dataset.view;
   if (v === "visits") {
     loadRecent();
-    if (can("record")) show(current ? "noteCard" : "startCard");
+    if (can("record")) { viewing = null; markRecent(); show("homeCard"); }
     else { show("staffCard"); loadStaff(); }        // admin: every visit; click one to read its note
   }
   else { show(v); ({ usersCard: loadUsers, auditCard: loadAudit, callsCard: loadCalls, voiceCard: loadVoice,
@@ -800,7 +1448,10 @@ document.querySelectorAll("#adminNav button").forEach(b => b.onclick = () => {
 
 // admins read notes but do not edit or approve them (only the visit's doctor does)
 function lockForReadOnly() {
-  const ro = me && me.role === "admin";
+  const ro = (me && me.role === "admin") || current?.status === "sent";
+  $("editor").classList.toggle("ro", ro);
+  document.querySelector("#editor .savebar").classList.toggle("hidden", ro);
+  if (current?.status === "sent") { $("qa").classList.add("hidden"); $("uncertain").classList.add("hidden"); }
   document.querySelectorAll("#editor input, #editor textarea, #editor select").forEach(x => { x.disabled = ro; });
   for (const id of ["saveBtn", "approveBtn", "reviseBtn"]) $(id).classList.toggle("hidden", ro);
   document.querySelectorAll("#qaList button").forEach(b => b.classList.toggle("hidden", ro));
@@ -819,7 +1470,7 @@ async function loadStaff() {
     cell(tr, v.doctor); cell(tr, label[v.status] || v.status); cell(tr, v.follow_up_due || "");
     if (can("clinical_all")) { tr.style.cursor = "pointer"; tr.onclick = () => openSession(v.id); }
     return tr; }));
-  if (me?.role === "staff") {
+  if (me?.role === "staff" && me.calls) {
     const calls = await api("/api/calls?attention=true").catch(() => []);
     $("staffCalls").classList.toggle("hidden", !calls.length);
     $("staffCallList").replaceChildren(callTable(calls, false));
