@@ -56,6 +56,10 @@ def init_db():
         CREATE TABLE IF NOT EXISTS reviews (
             check_id INTEGER PRIMARY KEY, doctor_id INTEGER NOT NULL, decision TEXT NOT NULL,
             note TEXT, created TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS hr_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, created TEXT NOT NULL,
+            bpm INTEGER, trust INTEGER, label TEXT, verdict TEXT, reason TEXT, band TEXT,
+            readings INTEGER, trusted_share REAL);
         """)
         for username, password, role, name, age, sex, phone, notes in DEMO_USERS:
             if c.execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone() is None:
@@ -167,7 +171,36 @@ def all_patients():
     with _conn() as c:
         rows = c.execute("""SELECT u.id, u.full_name, u.username, u.created, p.age, p.sex, p.phone, p.notes,
                                    (SELECT COUNT(*) FROM checks ch WHERE ch.user_id=u.id) AS n_checks,
-                                   (SELECT result FROM checks ch WHERE ch.user_id=u.id ORDER BY ch.id DESC LIMIT 1) AS last_result
+                                   (SELECT result FROM checks ch WHERE ch.user_id=u.id ORDER BY ch.id DESC LIMIT 1) AS last_result,
+                                   (SELECT bpm FROM hr_checks h WHERE h.user_id=u.id AND h.verdict='Reliable'
+                                    ORDER BY h.id DESC LIMIT 1) AS last_bpm
                             FROM users u LEFT JOIN profiles p ON p.user_id=u.id
                             WHERE u.role='patient' ORDER BY u.full_name""").fetchall()
     return [dict(r) for r in rows]
+
+
+# ------------------------------------------------------------------ heart-rate checks (webcam, hr_module)
+def save_hr_check(user_id, report):
+    """report = the dict from hr_module Measurement.final(). No video or face picture is kept."""
+    with _conn() as c:
+        cur = c.execute("""INSERT INTO hr_checks (user_id, created, bpm, trust, label, verdict, reason, band,
+                           readings, trusted_share) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                        (user_id, _now(), report.get("bpm"), report.get("trust"), report.get("label"),
+                         report.get("verdict"), report.get("reason"), report.get("band"),
+                         report.get("readings"), report.get("trusted_share")))
+        return cur.lastrowid
+
+
+def hr_checks_for_patient(user_id):
+    with _conn() as c:
+        rows = c.execute("SELECT * FROM hr_checks WHERE user_id=? ORDER BY id DESC", (user_id,)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def latest_hr(user_id, reliable_only=True):
+    """The newest heart-rate check of a patient (by default only a reliable one), or None."""
+    extra = " AND verdict='Reliable'" if reliable_only else ""
+    with _conn() as c:
+        row = c.execute(f"SELECT * FROM hr_checks WHERE user_id=?{extra} ORDER BY id DESC LIMIT 1",
+                        (user_id,)).fetchone()
+    return dict(row) if row else None

@@ -49,12 +49,27 @@ def needs_emergency_note(check):
     return check.get("result") == "ABNORMAL" and decision != "Disagree - looks normal"
 
 
+def hr_next_text(hr):
+    """What to do after a webcam heart-rate check (shown in the app and the PDF)."""
+    if not hr or hr.get("verdict") != "Reliable" or hr.get("bpm") is None:
+        return ("The reading was not reliable. Sit still in good light, face the camera, and try again.")
+    band = hr.get("band") or ""
+    if band.startswith("Above"):
+        return ("Your heart rate was above the usual resting range. Rest quietly for 5 minutes and check again. "
+                "If it stays high, or you feel unwell, see a doctor.")
+    if band.startswith("Below"):
+        return ("Your heart rate was below the usual resting range. This can be normal for fit people. "
+                "If you feel dizzy, weak or faint, see a doctor.")
+    return "Your heart rate was within the usual resting range (60-100 beats per minute)."
+
+
 def _safe(text):
     """The built-in PDF fonts only know Latin-1 characters."""
     return str(text if text is not None else "-").encode("latin-1", "replace").decode("latin-1")
 
 
-def check_report_pdf(check, model_name):
+def check_report_pdf(check, model_name, hr=None):
+    """hr = the patient's latest reliable webcam heart-rate check (hs_store.latest_hr), or None."""
     pdf = FPDF(format="A4")
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
@@ -127,6 +142,21 @@ def check_report_pdf(check, model_name):
             pdf.set_xy(181, y)
             pdf.cell(0, 6, f"{value:.0%}")
             pdf.ln(7)
+        pdf.ln(2)
+
+    # heart rate from the webcam (hr_module), if the patient has done one
+    if hr:
+        pdf.set_font("Helvetica", "B", 12)
+        pdf.set_x(12)
+        pdf.cell(0, 7, "Heart rate (webcam check)")
+        pdf.ln(8)
+        pdf.set_font("Helvetica", "", 11)
+        pdf.set_x(12)
+        pdf.cell(0, 6, _safe(f"{hr.get('bpm')} beats per minute  |  trust {hr.get('trust')}/100 ({hr.get('label')})"
+                             f"  |  measured {hr.get('created')}"))
+        pdf.ln(6)
+        pdf.set_x(12)
+        pdf.multi_cell(186, 6, _safe(f"{hr.get('band') or ''}. {hr_next_text(hr)}"))
         pdf.ln(2)
 
     # pictures

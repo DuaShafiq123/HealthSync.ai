@@ -9,9 +9,13 @@ Demo accounts (FAKE people): see demo_prep/demo_accounts.md, e.g. dr.sara@health
 fatima.noor@healthsync.demo, password Demo@1234. New patients can sign up.
 """
 import io
+import os
+import sys
+import time
 
 import html
 import altair as alt
+import cv2
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -19,6 +23,17 @@ import streamlit as st
 import hs_report
 import hs_store
 from ecg_predict import ECGPredictor, load_photo, photo_check
+
+# Heart-rate module (Abeera, hr_module/hr_engine.py) is used as it is: this app only calls it.
+HR_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hr_module")
+sys.path.insert(0, HR_DIR)
+try:
+    from hr_engine import HeartRateEngine, Measurement
+    HR_READY = True
+except Exception as hr_error:          # hr_module missing: the ECG part still works
+    HR_READY, HR_ERROR = False, str(hr_error)
+HR_DURATION = 30                       # seconds of the guided check, after the first steady reading
+HR_WAIT_LIMIT = 75                     # give up if no steady reading after this many seconds
 
 APP_NAME = "HealthSync"
 MODEL_NAME = "Part H3 + TTA (D36)"
@@ -87,6 +102,7 @@ h1, h2, h3, h4, p, label, span, li, .stMarkdown { color: #FFFFFF; }
 [data-testid="stTextInputRootElement"] button { background: transparent !important; }
 [data-testid="stTextInputRootElement"] button, [data-testid="stTextInputRootElement"] button * { color: #0F5257 !important; fill: #0F5257 !important; opacity: 1 !important; }
 input::-ms-reveal, input::-ms-clear { display: none !important; }
+[data-testid="stExpander"] summary, [data-testid="stExpander"] summary * { color: #0F5257 !important; font-weight: 700; }
 @media (max-width: 640px) {   /* phones: room at the top for the white menu button */
   .block-container, [data-testid="stMainBlockContainer"] { padding-top: 4.2rem !important; }
 }
@@ -179,7 +195,8 @@ def group_chart(groups):
 
 
 def pdf_button(check, key):
-    st.download_button("⬇ Download PDF report", data=hs_report.check_report_pdf(check, check.get("model") or MODEL_NAME),
+    hr = hs_store.latest_hr(check["user_id"])
+    st.download_button("⬇ Download PDF report", data=hs_report.check_report_pdf(check, check.get("model") or MODEL_NAME, hr),
                        file_name=f"HealthSync_ECG_report_{check['id']}.pdf", mime="application/pdf",
                        key=key, width="stretch")
 
@@ -214,6 +231,152 @@ def review_badge(check):
     if check.get("review_decision"):
         return f"🩺 {check['review_decision']} ({check.get('doctor_name') or 'doctor'})"
     return "⏳ Waiting for doctor review"
+
+
+# ------------------------------------------------------------------ heart rate (webcam)
+HR_COLOUR = {"Good": "#4ADE80", "OK": "#F2B880", "Poor": "#E5484D"}
+
+
+def hr_card(hr, when=True):
+    """One heart-rate result: big BPM, the range it falls in, and the trust score as a bar."""
+    reliable = hr.get("verdict") == "Reliable" and hr.get("bpm") is not None
+    colour = HR_COLOUR.get(hr.get("label"), "#FFFFFF")
+    trust = int(hr.get("trust") or 0)
+    bars = "".join(f'<span style="background:{colour}"></span>' if i < round(trust / 5) else "<span></span>"
+                   for i in range(20))
+    big = f'{hr["bpm"]} <span style="font-size:20px">BPM</span>' if reliable else "Retake"
+    sub = hr.get("band") if reliable else (hr.get("reason") or "The reading was not reliable")
+    pill = f'<span class="hs-pill">{html.escape(hr["created"])}</span><br><br>' if when and hr.get("created") else ""
+    st.markdown(
+        pill + f'<div class="hs-result"><span class="hs-icon" style="background:rgba(229,72,77,0.22);color:#FECACA">♥</span>'
+        f'<div><div class="hs-big">{big}</div><div class="hs-sub">{html.escape(sub or "")}</div></div></div>'
+        f'<div class="hs-bar">{bars}</div>'
+        f'<div class="hs-row"><b>Trust score: {trust}/100 ({html.escape(hr.get("label") or "-")})</b>'
+        f'<span style="color:#E3FAF8">{html.escape(hr.get("verdict") or "")}</span></div>'
+        f'<div class="hs-next"><div class="hs-next-t">What to do next</div>'
+        f'<div class="hs-next-x">{html.escape(hs_report.hr_next_text(hr))}</div></div>', unsafe_allow_html=True)
+
+
+def hr_status_html(res, meas, waited):
+    """Live text under the camera picture while the check runs."""
+    if meas is not None:
+        left = max(0, int(HR_DURATION * (1 - meas.progress())))
+        phase = f"Measuring - {left} s left. Keep still."
+    elif res.face_box is None:
+        phase = "Looking for your face..."
+    elif res.warmup < 1.0:
+        phase = f"Warming up {int(res.warmup * 100)}% - keep still and look at the camera"
+    else:
+        phase = "Settling - keep still"
+    bpm = f"{res.bpm:.0f} BPM" if res.bpm is not None else "-- BPM"
+    tip = f'<div class="hs-doc">{html.escape(res.status)}</div>' if res.status else ""
+    colour = HR_COLOUR.get(res.label, "#FFFFFF")
+    return (f'<div class="hs-next" style="margin-top:0"><div class="hs-next-t">{html.escape(phase)}</div>'
+            f'<div class="hs-big">{bpm}</div>'
+            f'<div class="hs-doc">Trust now: <b style="color:{colour}">{res.quality}/100 ({res.label})</b>'
+            f' · {int(waited)} s</div>{tip}</div>')
+
+
+def open_camera(index):
+    cap = cv2.VideoCapture(index, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(index)
+    if not cap.isOpened():
+        cap = cv2.VideoCapture(index)
+    return cap
+
+
+def run_hr_check(cam_index, picture_slot, status_slot, bar_slot):
+    """Reads the laptop webcam, shows it live, and returns the final report (dict) or an error text.
+    Steps (all from hr_engine): find the face, settle 3 s, warm up 20 s, then a 30 s guided check."""
+    cap = open_camera(cam_index)
+    if not cap.isOpened():
+        return None, "The camera could not be opened. Close other apps that use the camera and try again."
+    engine, meas, start, shown = HeartRateEngine(), None, time.time(), 0.0
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                if meas is not None and meas.readings:      # enough was measured: give the result anyway
+                    return meas.final(), ""
+                return None, "The camera stopped sending pictures. Please try again."
+            now = time.time()
+            res = engine.process(frame, now)
+            if meas is None and res.bpm is not None:
+                meas = Measurement(duration=HR_DURATION, now=now)
+            if meas is not None:
+                meas.add(res, now)
+                if meas.done:
+                    return meas.final(), ""
+            elif now - start > HR_WAIT_LIMIT:
+                return dict(bpm=None, trust=res.quality, label="Poor", verdict="Retake",
+                            reason="No steady heart rate found. Use good light in front of the face and keep still.",
+                            readings=0, trusted_share=0.0, band=""), ""
+            if now - shown >= 0.08:                  # about 12 pictures a second is enough for the screen
+                shown = now
+                view = frame.copy()
+                if res.face_box is not None:
+                    x, y, w, h = (int(v) for v in res.face_box)
+                    cv2.rectangle(view, (x, y), (x + w, y + h), (255, 255, 255), 2)
+                    for x1, y1, x2, y2 in res.regions:
+                        cv2.rectangle(view, (x1, y1), (x2, y2), (128, 184, 242), 2)   # forehead and cheeks
+                picture_slot.image(cv2.cvtColor(cv2.flip(view, 1), cv2.COLOR_BGR2RGB), width="stretch")
+                status_slot.markdown(hr_status_html(res, meas, now - start), unsafe_allow_html=True)
+                part = 0.4 * res.warmup if meas is None else 0.4 + 0.6 * meas.progress()
+                bar_slot.progress(min(part, 1.0))
+    finally:
+        cap.release()
+
+
+def page_hr_check():
+    user = st.session_state.user
+    st.markdown('<div class="hs-kicker">NEW CHECK</div><div class="hs-hero">Heart rate from the webcam</div>',
+                unsafe_allow_html=True)
+    if not HR_READY:
+        st.error(f"The heart-rate module (hr_module) was not found next to ecg_module: {HR_ERROR}")
+        return
+    if on_phone():
+        st.info("The heart-rate check uses the laptop's webcam. Please open HealthSync on the laptop for this check. "
+                "ECG photo checks work on the phone.")
+        return
+    with st.expander("How it works and how to get a good reading", expanded=True):
+        st.markdown("- Sit still, face the camera, with **light in front of your face** (no window behind you).\n"
+                    "- The camera sees tiny colour changes in the skin of your forehead and cheeks with every heartbeat "
+                    "(method: POS).\n"
+                    "- About **20 seconds** to warm up, then a **30 second** check. You get one heart rate and a trust score.\n"
+                    "- No video or face picture is saved, only the result.")
+    cam = st.number_input("Camera number (0 = built-in webcam)", 0, 5, 0, key="hr_cam")
+    go = st.session_state.pop("hr_go", False)
+    if not go:
+        def start():
+            st.session_state.hr_go = True
+            st.session_state.pop("hr_saved", None)
+        st.button("💓  Start heart-rate check", width="stretch", on_click=start)
+        saved = st.session_state.get("hr_saved")
+        if saved:
+            with card():
+                st.markdown("**Your heart-rate result**")
+                hr_card(saved)
+                st.success("Saved to your results. Your doctor can see it.")
+        return
+    st.button("■  Stop", width="stretch", key="hr_stop")       # any click restarts the page, which stops the camera
+    with card():
+        left, right = st.columns([1.5, 1], gap="large")
+        picture_slot = left.empty()
+        status_slot = right.empty()
+        bar_slot = right.empty()
+        picture_slot.info("Opening the camera...")
+        report, error = run_hr_check(int(cam), picture_slot, status_slot, bar_slot)
+    if error:
+        st.error(error)
+        return
+    hr_id = hs_store.save_hr_check(user["id"], report)
+    st.session_state.hr_saved = next(h for h in hs_store.hr_checks_for_patient(user["id"]) if h["id"] == hr_id)
+    st.rerun()
+
+
+def hr_line(user_id):
+    """Short text of a patient's latest reliable heart rate, for doctor lists."""
+    hr = hs_store.latest_hr(user_id)
+    return f"💓 {hr['bpm']} BPM" if hr else ""
 
 
 # ------------------------------------------------------------------ login / sign up
@@ -301,16 +464,21 @@ def page_patient_home():
     st.markdown(f'<div class="hs-kicker">WELCOME</div><div class="hs-hero">Hi, {user["full_name"].split()[0]}</div>',
                 unsafe_allow_html=True)
     st.write("")
-    c1, c2, c3 = st.columns(3)
+    last_hr = hs_store.latest_hr(user["id"])
+    c1, c2, c3, c4 = st.columns(4)
     c1.metric("ECG checks", len(checks))
-    c2.metric("Last result", checks[0]["result"].title() if checks else "-")
-    c3.metric("Reviewed by doctor", sum(1 for c in checks if c.get("review_decision")))
+    c2.metric("Last ECG result", checks[0]["result"].title() if checks else "-")
+    c3.metric("Last heart rate", f"{last_hr['bpm']} BPM" if last_hr else "-")
+    c4.metric("Reviewed by doctor", sum(1 for c in checks if c.get("review_decision")))
     st.write("")
     with card():
-        st.markdown('<div class="hs-kicker">ECG PHOTO CHECK</div>', unsafe_allow_html=True)
+        st.markdown('<div class="hs-kicker">NEW CHECK</div>', unsafe_allow_html=True)
         st.markdown(ECG_LINE_PEACH, unsafe_allow_html=True)
-        if st.button("📷  Check a new ECG photo", width="stretch"):
+        b1, b2 = st.columns(2)
+        if b1.button("📷  Check a new ECG photo", width="stretch"):
             st.switch_page(PAGES["new"])
+        if b2.button("💓  Check my heart rate", width="stretch"):
+            st.switch_page(PAGES["hr"])
     if not checks:
         st.markdown(STEPS_STYLE + '<div class="hs-kicker" style="margin-top:18px">HOW IT WORKS</div>' + login_steps(),
                     unsafe_allow_html=True)
@@ -320,6 +488,10 @@ def page_patient_home():
             st.markdown("**Your last check**")
             result_card(last["result"], last.get("p_abnormal"), last["created"], last.get("likely_group"))
             next_step_box(last)
+    if last_hr:
+        with card():
+            st.markdown("**Your last heart rate**")
+            hr_card(last_hr)
 
 
 def on_phone():
@@ -401,18 +573,26 @@ def page_my_results():
     user = st.session_state.user
     st.markdown('<div class="hs-kicker">HISTORY</div><div class="hs-hero">My results</div>', unsafe_allow_html=True)
     checks = hs_store.checks_for_patient(user["id"])
-    if not checks:
-        st.info("No ECG checks yet.")
-        return
-    for ch in checks:
-        with card():
-            c1, c2 = st.columns([2, 1])
-            with c1:
-                result_card(ch["result"], ch.get("p_abnormal"), ch["created"], ch.get("likely_group"))
-                next_step_box(ch)
-            with c2:
-                st.image(ch["crop_path"], width="stretch")
-                pdf_button(ch, key=f"pdf_{ch['id']}")
+    hrs = hs_store.hr_checks_for_patient(user["id"])
+    tab_ecg, tab_hr = st.tabs([f"ECG checks ({len(checks)})", f"Heart-rate checks ({len(hrs)})"])
+    with tab_ecg:
+        if not checks:
+            st.info("No ECG checks yet.")
+        for ch in checks:
+            with card():
+                c1, c2 = st.columns([2, 1])
+                with c1:
+                    result_card(ch["result"], ch.get("p_abnormal"), ch["created"], ch.get("likely_group"))
+                    next_step_box(ch)
+                with c2:
+                    st.image(ch["crop_path"], width="stretch")
+                    pdf_button(ch, key=f"pdf_{ch['id']}")
+    with tab_hr:
+        if not hrs:
+            st.info("No heart-rate checks yet.")
+        for hr in hrs:
+            with card():
+                hr_card(hr)
 
 
 def page_profile():
@@ -457,7 +637,7 @@ def page_doctor_dashboard():
             st.write("Nothing waiting. 🎉")
         for ch in queue[:10]:
             a, b, c = st.columns([2.2, 1.2, 1])
-            a.markdown(f"**{ch['patient_name']}** · {ch['created']}")
+            a.markdown(f"**{ch['patient_name']}** · {ch['created']} {hr_line(ch['user_id'])}")
             b.markdown(f"{RESULT_STYLE[ch['result']][0]} {ch['result'].title()} · {chance_text(ch)}")
             if c.button("Review", key=f"rev_{ch['id']}", width="stretch"):
                 st.session_state.review_id = ch["id"]
@@ -487,6 +667,10 @@ def page_doctor_review():
             st.markdown(f"**{ch['patient_name']}** · age {ch.get('age') or '-'} · {ch.get('sex') or '-'}")
             if ch.get("patient_notes"):
                 st.caption(ch["patient_notes"])
+            hr = hs_store.latest_hr(ch["user_id"])
+            if hr:
+                st.markdown(f"💓 **Latest heart rate:** {hr['bpm']} BPM · trust {hr['trust']}/100 ({hr['label']}) · "
+                            f"{hr['band']} · {hr['created']}")
             result_card(ch["result"], ch.get("p_abnormal"), ch["created"], ch.get("likely_group"))
             if ch.get("groups"):
                 group_chart(ch["groups"])
@@ -511,14 +695,18 @@ def page_doctor_patients():
     if not patients:
         st.info("No patients yet.")
         return
-    df = pd.DataFrame(patients)[["full_name", "age", "sex", "phone", "notes", "n_checks", "last_result"]]
-    df.columns = ["Name", "Age", "Sex", "Phone", "Notes", "ECG checks", "Last result"]
+    df = pd.DataFrame(patients)[["full_name", "age", "sex", "phone", "notes", "n_checks", "last_result", "last_bpm"]]
+    df.columns = ["Name", "Age", "Sex", "Phone", "Notes", "ECG checks", "Last result", "Last heart rate"]
+    df["Last heart rate"] = df["Last heart rate"].map(lambda b: f"{int(b)} BPM" if pd.notna(b) else "-")
     df["Last result"] = df["Last result"].map(lambda r: RESULT_LABEL.get(r, "No checks yet"))
     colour = {v: RESULT_STYLE[k][3] for k, v in RESULT_LABEL.items()}
     styled = df.style.map(lambda v: f"color: {colour.get(v, '#E3FAF8')}; font-weight: 700", subset=["Last result"])
     st.dataframe(styled, hide_index=True, width="stretch")
     pick = st.selectbox("Open a patient", [p["id"] for p in patients],
                         format_func=lambda i: next(p["full_name"] for p in patients if p["id"] == i))
+    for hr in hs_store.hr_checks_for_patient(pick)[:3]:
+        with card():
+            hr_card(hr)
     for ch in hs_store.checks_for_patient(pick):
         with card():
             a, b = st.columns([2, 1])
@@ -540,6 +728,8 @@ def page_about():
             "59 of 60 abnormal and 17 of 20 normal photos right (AUC 0.99); heart-problem group right for 57 of 60.\n"
             "- **Answers:** Normal, Abnormal, Not sure (the AI is close to its line: show a doctor), "
             "Retake (not an ECG photo, no grid found, or the ECG lines are not clear).\n"
+            "- **Heart rate (webcam):** hr_module by our team. The camera reads tiny colour changes in the skin "
+            "of the forehead and cheeks (POS method), 20 s warm-up then a 30 s check, with a trust score 0-100.\n"
             "- A screening aid made by a student team (FAST NUCES Karachi, CS-FYP-1074). **Not a diagnosis.**")
 
 
@@ -558,6 +748,7 @@ if user["role"] == "doctor":
 else:
     PAGES = {"home": st.Page(page_patient_home, title="Home", icon="🏠", default=True),
              "new": st.Page(page_new_check, title="New ECG check", icon="📷"),
+             "hr": st.Page(page_hr_check, title="Heart rate check", icon="💓"),
              "results": st.Page(page_my_results, title="My results", icon="📈"),
              "profile": st.Page(page_profile, title="My profile", icon="👤"),
              "about": st.Page(page_about, title="About the AI", icon="ℹ️")}
@@ -568,7 +759,7 @@ nav = st.navigation(list(PAGES.values()))
 
 
 def log_out():
-    for k in ["user", "last_decision", "last_check_id", "review_id", "review_saved"]:
+    for k in ["user", "last_decision", "last_check_id", "review_id", "review_saved", "hr_go", "hr_saved"]:
         st.session_state.pop(k, None)
 
 
