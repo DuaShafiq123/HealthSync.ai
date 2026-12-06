@@ -8,15 +8,15 @@ let rect = NSRect(x: inset, y: inset, width: size - 2 * inset, height: size - 2 
 let shadow = NSShadow(); shadow.shadowBlurRadius = 24; shadow.shadowOffset = NSSize(width: 0, height: -10)
 shadow.shadowColor = NSColor(white: 0, alpha: 0.28); shadow.set()
 let tile = NSBezierPath(roundedRect: rect, xRadius: 185, yRadius: 185)
-NSGradient(starting: NSColor(srgbRed: 0.85, green: 0.96, blue: 0.47, alpha: 1),
-           ending: NSColor(srgbRed: 0.80, green: 0.93, blue: 0.38, alpha: 1))!.draw(in: tile, angle: -90)
+NSGradient(starting: NSColor(srgbRed: 0.56, green: 0.88, blue: 0.83, alpha: 1),
+           ending: NSColor(srgbRed: 0.44, green: 0.81, blue: 0.76, alpha: 1))!.draw(in: tile, angle: -90)
 NSShadow().set()
 let p = NSBezierPath()                                      // the same pulse as the logo: M7 15h4l2-6 4 12 2-6h4 (30-unit box)
 let s = rect.width / 30, ox = rect.minX, oy = rect.minY
 func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: ox + x * s, y: oy + (30 - y) * s) }
 p.move(to: pt(7, 15)); p.line(to: pt(11, 15)); p.line(to: pt(13, 9)); p.line(to: pt(17, 21)); p.line(to: pt(19, 15)); p.line(to: pt(23, 15))
 p.lineWidth = 2.1 * s; p.lineCapStyle = .round; p.lineJoinStyle = .round
-NSColor(srgbRed: 0.07, green: 0.09, blue: 0.15, alpha: 1).setStroke(); p.stroke()
+NSColor(srgbRed: 0.04, green: 0.29, blue: 0.34, alpha: 1).setStroke(); p.stroke()
 img.unlockFocus()
 let rep = NSBitmapImageRep(data: img.tiffRepresentation!)!
 try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
