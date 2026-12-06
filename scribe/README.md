@@ -63,7 +63,7 @@ With a real system, run only the scribe: `docker compose up -d scribe`.
   | Role | Sees and does | Cannot |
   |---|---|---|
   | Doctor | Records, edits and approves **their own** visits; a patient's earlier visits by MR number (for continuity of care, logged) | Open other doctors' visits; manage users |
-  | Staff (reception, nursing) | Visit list and follow-up dates: patient, MR, phone, doctor, status | Transcripts, notes, diagnoses, follow-up reasons; recording |
+  | Staff (reception, nursing) | Patient register, heart-rate and ECG checks, visit list and follow-up dates, and the summary of notes the doctor approved (see [Patients and staff checks](#patients-and-staff-checks)) | Transcripts, unapproved drafts, the full note editor; recording |
   | Admin | Users, audit log, quality figures; reads any note (every read logged) | Record, edit or approve as a doctor |
 
   Passwords are stored as scrypt hashes; 5 wrong passwords lock an account for 15 minutes; resetting a password, changing a role or deactivating a user ends that user's open logins.
@@ -89,6 +89,21 @@ With a real system, run only the scribe: `docker compose up -d scribe`.
 - If separation fails on a recording, the plain transcript is used and the note says the speakers were worked out from the words. Nothing is lost.
 
 Checked on synthetic consultations (Microsoft neural Urdu voices, plus an English-speaking relative): `python eval/diarize_synthetic.py` gave every line the right speaker (7/7 two voices, 8/8 three voices, doctor voice match 0.92). Synthetic voices are cleaner and more different from each other than two people in a busy OPD, so this has to be measured again on real clinic recordings.
+
+## Patients and staff checks
+
+Reception and nursing staff log in as **Staff** and land on **Patients**:
+
+- **Register a patient**: name, MR number (made for them, `HS-123456`, if the hospital has none yet), age, sex, phone. When the doctor types the same MR number on the consent form, the details fill in and the patient's latest checks show.
+- **Patient page**: the checks taken so far and every visit with what the doctor **approved** (complaint, diagnoses, medicines, tests, advice, follow-up, warning signs). The transcript and unapproved drafts stay with the doctor.
+- **Heart rate from the face** (Abeera's `hr_module`): the browser opens the camera and sends small JPEG frames over a WebSocket (`/api/patients/{id}/hr`) with the time each was taken; the engine runs on the scribe exactly as in the team app (POS on forehead and cheeks, settle 3 s, warm up 20 s, 30 s guided check, median, trust score, *Reliable* or *Retake*). Frames are never stored, only the result.
+- **ECG photo** (Dua's `ecg_module`, Part H3): 1 to 4 photos of the same paper ECG; the photo check asks for a new photo when there is no grid or it is blurry, otherwise the 5 fold models with test-time augmentation answer *Normal*, *Abnormal* (with the most likely group) or *Not sure*, using the validated cut-off and not-sure zone. Photos are never stored, only the result.
+
+Both engines are copied **unchanged** into `app/modules/` from the team branch (`scripts/sync_modules.sh` updates them; `app/modules/SOURCE.md` says from which commit). The ECG weights (`ecg_parth3_fold0-4.pt`, about 80 MB) are not in git: put them in `./models/ecg/` (mounted at `/finetuned/ecg`, setting `SCRIBE_ECG_MODELS`). The image installs CPU-only PyTorch for them.
+
+**Measured (7 Dec 2026), heart rate:** the 12 UBFC-rPPG videos we have, streamed frame by frame through the same code path as the browser, against the finger oximeter over the same seconds: 11 of 12 *Reliable* with error 0.3 to 5 BPM (median 2); subject 41 (glasses, movement) was answered *Retake*, not a wrong number. With every frame JPEG-compressed at quality 80 (the browser sends 85) the result is the same: 11 of 12 within 5 BPM, subject 41 *Retake*; trust scores drop a little. These are lab videos; a real clinic check against an oximeter is still needed.
+
+Both are screening aids from a student project, not medical devices; the screens say so.
 
 ## Follow-up calls
 

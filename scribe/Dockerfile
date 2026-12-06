@@ -4,8 +4,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     HF_HOME=/models
 WORKDIR /app
 
-COPY requirements.txt requirements-asr.txt ./
+COPY requirements.txt requirements-asr.txt requirements-ecg.txt ./
 RUN pip install -r requirements.txt -r requirements-asr.txt
+# ECG check: CPU-only PyTorch (no CUDA, much smaller)
+RUN pip install -r requirements-ecg.txt --extra-index-url https://download.pytorch.org/whl/cpu
 
 COPY app ./app
 COPY erp_mock ./erp_mock

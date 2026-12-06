@@ -21,6 +21,7 @@ import time
 
 from app.config import Settings
 from app.medicines import check as medicine_check
+from app.tidy import tidy
 from app.models import ConsultNote
 from app.note import make_note_writer
 
@@ -90,7 +91,7 @@ def main() -> None:
     for c in cases:
         t0 = time.time()
         try:
-            note = writer.write(c["transcript"], c.get("context", ""))
+            note = tidy(writer.write(c["transcript"], c.get("context", "")))
         except Exception as e:                    # a failed case is a result, not a crash
             print(f"{c['id']}: FAILED {type(e).__name__}: {e}")
             results.append({"id": c["id"], "error": str(e)})

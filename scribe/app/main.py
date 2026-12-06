@@ -28,7 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .auth import COOKIE, MAX_AGE, PERMISSIONS, USER_COOKIE, Auth, Principal
 from . import consent as consent_text
-from . import dialogue, medicines
+from . import dialogue, medicines, patient_routes, tidy
 from .calls import (CallProvider, Calls, CallStore, LiveBridge, basic_view, full_view, twilio_signature_ok)
 from .config import Settings, get_settings
 from .crypto import load_cipher
@@ -182,6 +182,7 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
             note = get("note_writer").write(transcript, context_for(store.get(sid)))
             # show every transcript line; the AI's own dialogue can drop turns
             note.dialogue = dialogue.rebuild(transcript, note.dialogue) or note.dialogue
+            tidy.tidy(note)                                      # model slips: placeholders, Urdu in English fields
             medicines.refresh(note, settings.medicines_file)     # flag drug names not on the list
             if conf is not None and conf < LOW_CONFIDENCE:
                 note.uncertain.insert(0, f"Speech recognition confidence was low ({conf:.2f}). "
@@ -531,6 +532,10 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
             return store.list(limit, doctor_id=p.id)
         raise HTTPException(403, "Your role does not allow this")
 
+    patients = patient_routes.register(app, store=store, auth=auth, need=need, audit=audit, users=users,
+                                       ecg_models=settings.ecg_models)
+    app.state.patients = patients
+
     @app.get("/api/visits")
     def staff_visits(request: Request, limit: int = 100) -> list[StaffVisit]:
         """Reception / nursing view: no transcript, note, diagnosis or follow-up reason."""
@@ -656,7 +661,7 @@ def create_app(settings: Optional[Settings] = None, transcriber: Optional[Transc
             raise HTTPException(400, "Answer at least one question first")
         transcript = store.raw(sid)["transcript"] or ""
         try:
-            note = get("note_writer").revise(transcript, s.note, context_for(s))
+            note = tidy.tidy(get("note_writer").revise(transcript, s.note, context_for(s)))
             medicines.refresh(note, settings.medicines_file)
         except NoteError as e:
             raise HTTPException(502, str(e)) from e

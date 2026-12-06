@@ -26,6 +26,11 @@ class Patient(BaseModel):
     phone: Optional[str] = None
 
 
+class PatientIn(Patient):
+    """Registering a patient at reception: the MR number may be left empty, then one is made (HS-123456)."""
+    mrn: Optional[str] = None
+
+
 class ConsentIn(BaseModel):
     """What the patient (or their guardian) agreed to, after the consent text was read to them."""
     recording: bool = Field(description="Record the conversation and have an AI write the draft note")

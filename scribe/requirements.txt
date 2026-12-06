@@ -8,3 +8,7 @@ anthropic>=2.10
 tzdata>=2024.1          # time zones on Windows
 cryptography>=43        # patient data encrypted at rest (AES-256-GCM)
 websockets>=13          # follow-up calls: the OpenAI Live voice connection
+# Staff checks: heart rate from the face (hr_engine uses OpenCV's Haar face finder, removed in OpenCV 5)
+opencv-python-headless>=4.9,<5
+numpy>=1.26
+pillow>=10

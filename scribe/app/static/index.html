@@ -419,6 +419,49 @@
   }
   @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
   @media print { .rail, .savebar, .side { display: none; } }
+  /* patients and checks */
+  #patRows tr { cursor: pointer; }
+  .ckgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
+  @media (max-width: 900px) { .ckgrid { grid-template-columns: 1fr; } }
+  .cktile { border-radius: 24px; padding: 20px 22px; min-width: 0; }
+  .cktile.peach { background: var(--peach); color: var(--peach-ink); } .cktile.sky { background: var(--sky); color: var(--sky-ink); }
+  .cktile h2 { margin: 0 0 2px; font-size: 18px; color: var(--ink); letter-spacing: -.02em; }
+  .cktile p { margin: 0; font-size: 13.5px; }
+  .ckhead { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+  .ckicon { width: 40px; height: 40px; border-radius: 13px; background: #fff; display: grid; place-items: center; flex: none; }
+  .cklist { margin: 0 0 14px; padding-left: 18px; font-size: 13.5px; line-height: 1.7; }
+  .hrcam { position: relative; border-radius: 18px; overflow: hidden; background: #111827; aspect-ratio: 4 / 3; }
+  .hrcam video, .hrcam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .hrbadge { position: absolute; right: 12px; bottom: 12px; background: rgba(17, 24, 39, .82); color: #fff; border-radius: 14px; padding: 8px 14px; display: flex; gap: 6px; align-items: baseline; }
+  .hrbadge b { font-size: 30px; letter-spacing: -.03em; } .hrbadge span { font-size: 12px; opacity: .8; }
+  .hrbar { height: 8px; border-radius: 8px; background: rgba(255,255,255,.6); margin: 12px 0 8px; overflow: hidden; }
+  .hrbar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .3s linear; }
+  .hrstate { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink); }
+  #hrTip { min-height: 20px; margin: 6px 0 10px; }
+  .ckresult { background: #fff; border-radius: 18px; padding: 16px 18px; margin-top: 12px; color: var(--ink); }
+  .ckresult .big { font-size: 34px; font-weight: 800; letter-spacing: -.03em; }
+  .ckresult .verdict { display: inline-block; border-radius: 10px; padding: 4px 12px; font-weight: 800; font-size: 13px; margin-left: 8px; vertical-align: middle; }
+  .v-good { background: var(--mint); color: var(--mint-ink); } .v-bad { background: var(--rec-wash); color: #b42318; }
+  .v-unsure { background: var(--butter); color: var(--butter-ink); } .v-retake { background: var(--soft); color: var(--muted); }
+  .ckresult p { margin: 8px 0 0; font-size: 14px; }
+  .ckresult .meta { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+  .ckresult button { margin-top: 12px; }
+  .ecgdrop { display: block; border: 2px dashed rgba(29, 90, 140, .35); border-radius: 16px; padding: 16px; text-align: center; background: rgba(255,255,255,.55); cursor: pointer; font-weight: 700; margin: 0; }
+  .ecgdrop input { display: none; }
+  .ecgthumbs { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .ecgthumbs img { width: 92px; height: 64px; object-fit: cover; border-radius: 10px; border: 2px solid #fff; }
+  .ptcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; }
+  @media (max-width: 900px) { .ptcols { grid-template-columns: 1fr; } }
+  .ckrow { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #eceef2; }
+  .ckrow:first-child { border-top: 0; }
+  .ckrow .ico { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; flex: none; font-weight: 800; font-size: 12px; }
+  .ckrow .ico.hr { background: var(--peach); color: var(--peach-ink); } .ckrow .ico.ecg { background: var(--sky); color: var(--sky-ink); }
+  .ckrow div { min-width: 0; flex: 1; } .ckrow small { display: block; color: var(--muted); }
+  .pvisit { border-top: 1px solid #eceef2; padding: 12px 0; } .pvisit:first-of-type { border-top: 0; }
+  .pvisit .top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--muted); }
+  .pvisit b { display: block; color: var(--ink); font-size: 15px; margin: 4px 0; }
+  .pvisit ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+  .regchecks { background: var(--soft); border-radius: 14px; padding: 10px 14px; font-size: 13.5px; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -433,6 +476,7 @@
     <div class="scrollpane"><ul class="list" id="recent"></ul></div>
     <div class="nav hidden" id="adminNav">
       <button data-view="visits"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="10" height="12" rx="2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M6 6h4M6 9h4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Consultations</button>
+      <button data-view="patientsCard" data-need="patients"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5.5" r="2.4" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M1.8 13.5c.5-2.3 2.2-3.6 4.2-3.6s3.7 1.3 4.2 3.6M10.5 4.2h4M12.5 2.2v4" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>Patients</button>
       <button data-view="callsCard" data-need="calls"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5l2 3-1.3 1.3a7 7 0 0 0 4 4L10.5 9.5l3 2-1 2.2c-5 .3-10-4.7-9.7-9.7z" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linejoin="round"/></svg>Follow-up calls</button>
       <button data-view="voiceCard" data-need="record"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="6" y="2" width="4" height="8" rx="2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>My voice sample</button>
       <button data-view="usersCard" data-need="users"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.6" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M3 14c.6-2.6 2.6-4 5-4s4.4 1.4 5 4" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>Users</button>
@@ -520,6 +564,7 @@
             <div><label for="dept">Department</label><input id="dept" placeholder="e.g. Medicine OPD"></div>
           </div>
           <div class="history hidden" id="history"><h4>Previous visits</h4><div id="historyList"></div></div>
+          <div class="regchecks hidden" id="regChecks"></div>
         </div>
 
         <div class="script" id="consentBox">
@@ -619,7 +664,7 @@
                 <div><label for="nAdvice">Advice</label><textarea id="nAdvice"></textarea><div class="hint">One per line</div></div>
               </div>
               <div class="row">
-                <div><label for="nFuDays">Follow-up in (days)</label><input id="nFuDays" type="number" min="0"></div>
+                <div><label class="tick" style="margin:0 0 6px"><input type="checkbox" id="nFuNeeded"><span>Follow-up needed</span></label><label for="nFuDays">Follow-up in (days)</label><input id="nFuDays" type="number" min="0" placeholder="Not set"></div>
                 <div class="span2"><label for="nFuReason">Follow-up reason</label><input id="nFuReason"></div>
               </div>
               <label for="nFlags">Red flags to watch for</label><textarea id="nFlags"></textarea><div class="hint">One per line</div>
@@ -653,11 +698,77 @@
     <!-- staff: visits without clinical content -->
     <div class="page hidden" id="staffCard">
       <div class="pagehead"><div><h1>Visits and follow-ups</h1>
-        <p>Clinical notes are visible only to the doctor who saw the patient.</p></div>
+        <p>What the doctor approved is on each patient's page. The conversation and drafts stay with the doctor.</p></div>
         <div class="tools"><button class="small" id="staffRefresh">Refresh</button></div></div>
       <div class="panel hidden" id="staffCalls" style="margin-bottom:16px"><h2>Calls that need someone</h2><p class="sub">Patients the assistant could not reach, or who asked for something.</p><div id="staffCallList"></div></div>
       <div class="panel"><div class="scroll"><table class="grid"><thead><tr><th>When</th><th>Patient</th><th>MR</th><th>Phone</th><th>Doctor</th><th>Status</th><th>Follow-up due</th></tr></thead>
         <tbody id="staffRows"></tbody></table></div></div>
+    </div>
+
+    <!-- patients: register, and the checks staff take (heart rate from the face, ECG photo) -->
+    <div class="page hidden" id="patientsCard">
+      <div class="pagehead"><div><h1>Patients</h1>
+        <p>Register patients, and take a heart-rate check or read an ECG photo before they see the doctor.</p></div>
+        <div class="tools"><input id="patSearch" type="search" placeholder="Search name, MR or phone" style="width:240px">
+          <button class="primary small" id="patNewBtn">Register a patient</button></div></div>
+      <div class="panel hidden" id="patForm">
+        <h2 id="patFormTitle">Register a patient</h2>
+        <div class="row">
+          <div class="span2"><label for="rName">Full name</label><input id="rName" autocomplete="off"></div>
+          <div><label for="rMrn">MR number</label><input id="rMrn" autocomplete="off" placeholder="Made for you if empty"></div>
+        </div>
+        <div class="row">
+          <div><label for="rAge">Age</label><input id="rAge" type="number" min="0" max="130"></div>
+          <div><label for="rSex">Sex</label><select id="rSex"><option value="">Not given</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select></div>
+          <div><label for="rPhone">Phone</label><input id="rPhone" autocomplete="off" inputmode="tel" placeholder="03xx xxxxxxx"></div>
+        </div>
+        <div class="actions"><button class="primary" id="patSave">Register</button><button class="small quiet" id="patCancel">Cancel</button><span id="patMsg" class="err"></span></div>
+      </div>
+      <div class="panel"><div class="scroll"><table class="grid"><thead><tr><th>Patient</th><th>MR</th><th>Age, sex</th><th>Phone</th><th>Last check</th><th>Registered</th></tr></thead>
+        <tbody id="patRows"></tbody></table></div><p class="hint hidden" id="patEmpty">No patients yet. Register the first one.</p></div>
+    </div>
+
+    <div class="page hidden" id="patientCard">
+      <div class="pagehead"><div style="display:flex;gap:16px;align-items:center"><span id="ptAvatar"></span>
+        <div><h1 id="ptName"></h1><p id="ptMeta"></p></div></div>
+        <div class="tools"><button class="small quiet" id="ptBack">All patients</button><button class="small" id="ptEdit">Edit details</button></div></div>
+
+      <div class="ckgrid">
+        <div class="cktile peach" id="hrTile">
+          <div class="ckhead"><span class="ckicon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span>
+            <div><h2>Heart rate from the face</h2><p>The camera reads the pulse from small colour changes in the skin. About a minute.</p></div></div>
+          <div id="hrIdle"><ul class="cklist"><li>Light in front of the face, no window behind</li><li>Patient sits still and looks at the camera</li><li>No talking during the check</li></ul>
+            <button class="primary" id="hrStart">Start the heart-rate check</button><span class="err" id="hrErr"></span></div>
+          <div class="hidden" id="hrLive">
+            <div class="hrcam"><video id="hrVideo" playsinline muted></video><canvas id="hrOverlay"></canvas>
+              <div class="hrbadge"><b id="hrBpm">--</b><span>BPM</span></div></div>
+            <div class="hrbar"><i id="hrProg"></i></div>
+            <div class="hrstate"><b id="hrPhase">Starting</b><span id="hrTrust"></span></div>
+            <p class="hint" id="hrTip"></p>
+            <button class="small" id="hrStop">Stop</button>
+          </div>
+          <div class="hidden ckresult" id="hrResult"></div>
+        </div>
+
+        <div class="cktile sky" id="ecgTile">
+          <div class="ckhead"><span class="ckicon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 13h4l1.5-3 2 6 2-8 1.5 5H21"/></svg></span>
+            <div><h2>ECG photo</h2><p>Take a photo of the paper ECG. The model says normal, abnormal or not sure.</p></div></div>
+          <ul class="cklist"><li>Paper flat, good light, phone held sideways</li><li>The whole grid in the picture, sharp</li><li>Up to 4 photos of the same ECG</li></ul>
+          <label class="ecgdrop" for="ecgFiles"><input type="file" id="ecgFiles" accept="image/*" capture="environment" multiple>
+            <span id="ecgPick">Choose or take photos</span></label>
+          <div class="ecgthumbs" id="ecgThumbs"></div>
+          <div class="actions" style="margin-top:10px"><label for="ecgRotate" style="margin:0">Turn</label>
+            <select id="ecgRotate" style="width:auto"><option value="0">as taken</option><option value="90">90° right</option><option value="180">180°</option><option value="270">90° left</option></select>
+            <button class="primary" id="ecgRun" disabled>Read the ECG</button><span class="err" id="ecgErr"></span></div>
+          <div class="hidden ckresult" id="ecgResult"></div>
+        </div>
+      </div>
+      <p class="hint" style="margin:4px 4px 16px">Both checks are screening aids from a student project, not medical devices and not a diagnosis. The doctor decides.</p>
+
+      <div class="ptcols">
+        <div class="panel"><h2>Checks</h2><div id="ptChecks"></div></div>
+        <div class="panel"><h2>Visits</h2><p class="sub">What the doctor approved. The conversation itself stays with the doctor.</p><div id="ptVisits"></div></div>
+      </div>
     </div>
 
     <!-- follow-up calls -->
@@ -689,7 +800,7 @@
 
     <!-- admin: accounts -->
     <div class="page hidden" id="usersCard">
-      <div class="pagehead"><div><h1>Users</h1><p>Doctors see their own patients' notes. Staff see visits and calls without clinical detail.</p></div></div>
+      <div class="pagehead"><div><h1>Users</h1><p>Doctors see their own patients' notes. Staff register patients, take heart-rate and ECG checks, and see what doctors approved, not the conversation.</p></div></div>
       <div class="panel"><div class="scroll"><table class="grid"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th></th></tr></thead>
         <tbody id="userRows"></tbody></table></div></div>
       <div class="panel">
@@ -733,11 +844,11 @@ async function api(path, opts = {}) {
   return body;
 }
 
-const CARDS = ["loginCard", "homeCard", "startCard", "recCard", "noteCard", "staffCard", "usersCard", "auditCard", "callsCard", "voiceCard", "complianceCard"];
+const CARDS = ["loginCard", "homeCard", "startCard", "recCard", "noteCard", "staffCard", "usersCard", "auditCard", "callsCard", "voiceCard", "complianceCard", "patientsCard", "patientCard"];
 function show(card) {
   for (const c of CARDS) $(c).classList.toggle("hidden", c !== card);
   document.querySelectorAll("#adminNav button").forEach(b => b.classList.toggle("on",
-    b.dataset.view === card || (b.dataset.view === "visits" && ["homeCard", "startCard", "noteCard", "recCard"].includes(card))));
+    b.dataset.view === card || (b.dataset.view === "patientsCard" && card === "patientCard") || (b.dataset.view === "visits" && ["homeCard", "startCard", "noteCard", "recCard"].includes(card))));
 }
 function showLogin() {
   clearInterval(poll); show("loginCard");
@@ -923,12 +1034,14 @@ $("reuploadBtn").onclick = uploadPending;
 document.querySelectorAll("#editor input, #editor textarea").forEach(x => { if (x.id !== "nUrdu") x.dir = "auto"; });
 function grow(t) { t.style.height = "auto"; t.style.height = `${t.scrollHeight + 2}px`; }
 document.querySelectorAll("#editor textarea").forEach(t => t.addEventListener("input", () => grow(t)));
+["nFuDays", "nFuReason"].forEach(id => $(id).addEventListener("input", e => { if (e.target.value.trim()) $("nFuNeeded").checked = true; }));
 
 function fill(n) {
   requestAnimationFrame(() => document.querySelectorAll("#editor textarea").forEach(grow));
   $("nChief").value = n.chief_complaint; $("nHistory").value = n.history; $("nExam").value = n.examination;
   setRows("sym", n.symptoms); setRows("dx", n.assessment); setRows("med", n.medications);
   $("nTests").value = n.tests_ordered.join("\n"); $("nAdvice").value = n.advice.join("\n"); $("nFlags").value = n.red_flags.map(plain).join("\n");
+  $("nFuNeeded").checked = !!n.follow_up.needed;
   $("nFuDays").value = n.follow_up.needed && n.follow_up.in_days != null ? n.follow_up.in_days : "";
   $("nFuReason").value = n.follow_up.reason || ""; $("nUrdu").value = n.patient_summary_urdu;
   showUncertain(n.uncertain);
@@ -1138,8 +1251,8 @@ function collect() {
     medications: getRows("med").map(o => ({ name: o.name, dose: orNull(o.dose), frequency: orNull(o.frequency),
                                             duration: orNull(o.duration), instructions: orNull(o.instructions) })),
     tests_ordered: lines($("nTests").value), advice: lines($("nAdvice").value), red_flags: lines($("nFlags").value),
-    // a reason without a date still means "follow-up needed"
-    follow_up: { needed: days !== "" || reason !== "", in_days: days === "" ? null : Number(days), reason: orNull(reason) },
+    // ticked, or a date or reason given, means "follow-up needed" (a needed follow-up without a date is kept)
+    follow_up: { needed: $("nFuNeeded").checked || days !== "" || reason !== "", in_days: days === "" ? null : Number(days), reason: orNull(reason) },
     patient_summary_urdu: $("nUrdu").value.trim(),
     uncertain: [...$("uncertain").querySelectorAll("li")].map(li => li.dataset.text),
     dialogue: current?.note?.dialogue || [],
@@ -1190,11 +1303,11 @@ function render(s) {
   const nt = s.note;
   $("vtiles").classList.toggle("hidden", !nt);
   if (nt) {
-    const dx = nt.assessment?.[0], meds = nt.medications || [], fu = nt.follow_up || {};
+    const dx = (nt.assessment || []).find(d => d.certainty !== "ruled_out") || nt.assessment?.[0], meds = nt.medications || [], fu = nt.follow_up || {};
     $("vtiles").replaceChildren(...[["peach", "Complaint", nt.chief_complaint || "Not recorded"],
       ["sky", "Assessment", dx ? `${dx.name.replace(/_/g, " ")}${dx.certainty ? ", " + dx.certainty.replace("_", " ") : ""}` : "None yet"],
       ["mint", "Medicines", meds.length ? meds.map(m => m.name).join(", ") : "None"],
-      ["lav", "Follow-up", fu.needed && fu.in_days != null ? `In ${fu.in_days} day${fu.in_days === 1 ? "" : "s"}` : "Not needed"]]
+      ["lav", "Follow-up", !fu.needed ? "Not needed" : fu.in_days != null ? `In ${fu.in_days} day${fu.in_days === 1 ? "" : "s"}` : "Needed, date not set"]]
       .map(([c, k, v]) => { const t = el("div", null, `vt ${c}`); const b = el("b", v); b.dir = "auto"; if (/[\u0600-\u06FF]/.test(v)) b.style.cssText = "font-family:var(--ur);font-weight:500;font-size:14px;line-height:2"; t.append(el("span", k), b); return t; }));
   }
   $("noteMeta").textContent = [s.patient.mrn, s.patient.age != null ? `${s.patient.age} years` : null, s.doctor,
@@ -1318,7 +1431,7 @@ function renderHome(items) {
   $("statWaitSub").textContent = review.length ? `oldest ${ago(oldest)}` : "all caught up";
   $("statSent").replaceChildren(String(sent.length), el("small", "in the list"));
   const lastSent = [...sent].sort((x, y) => (y.sent_at || "").localeCompare(x.sent_at || ""))[0];
-  $("statSentSub").textContent = lastSent ? `last: ${lastSent.erp_reference || lastSent.patient.name}` : "none yet";
+  $("statSentSub").textContent = lastSent ? `last: ${lastSent.patient.name}, ${new Date(lastSent.sent_at || lastSent.created_at).toLocaleDateString([], { day: "numeric", month: "short" })}` : "none yet";
   const perDay = [0, 0, 0, 0, 0, 0, 0]; week.forEach(s => perDay[(new Date(s.created_at).getDay() + 6) % 7]++);
   const top = Math.max(1, ...perDay), today = (now.getDay() + 6) % 7;
   $("weekBars").replaceChildren(...perDay.map((n, i) => { const b = el("i", null, i === today ? "on" : n ? "has" : ""); b.style.height = `${8 + 92 * n / top}%`;
@@ -1415,13 +1528,13 @@ async function boot() {
   const navOn = b => { const n = b.dataset.need;
     return !n || (n === "calls" ? me.calls && (can("calls_all") || can("calls_own")) : can(n)); };
   document.querySelectorAll("#adminNav button").forEach(b => b.classList.toggle("hidden", !navOn(b)));
-  $("adminNav").classList.toggle("hidden", !(can("users") || me.role === "doctor"));
+  $("adminNav").classList.toggle("hidden", !(can("users") || me.role === "doctor" || can("patients")));
   if (can("record")) loadConsentText();
   $("newBtn").classList.toggle("hidden", !can("record"));
   $("quality").classList.toggle("hidden", !can("stats"));
   if (me.role === "doctor") { $("doctor").value = me.user.name; $("doctor").readOnly = true; }
   else $("doctor").readOnly = false;
-  if (staffOnly) { show("staffCard"); loadStaff(); return; }
+  if (staffOnly) { show("patientsCard"); loadPatients(); return; }
   if (can("record")) show("homeCard");
   else { show("staffCard"); loadStaff(); }
   loadRecent(); if (can("stats")) loadQuality();
@@ -1442,8 +1555,8 @@ document.querySelectorAll("#adminNav button").forEach(b => b.onclick = () => {
     if (can("record")) { viewing = null; markRecent(); show("homeCard"); }
     else { show("staffCard"); loadStaff(); }        // admin: every visit; click one to read its note
   }
-  else { show(v); ({ usersCard: loadUsers, auditCard: loadAudit, callsCard: loadCalls, voiceCard: loadVoice,
-                     complianceCard: loadCompliance })[v](); }
+  else { hrCleanup(); show(v); ({ usersCard: loadUsers, auditCard: loadAudit, callsCard: loadCalls, voiceCard: loadVoice,
+                     complianceCard: loadCompliance, patientsCard: () => { $("patForm").classList.add("hidden"); loadPatients(); } })[v](); }
 });
 
 // admins read notes but do not edit or approve them (only the visit's doctor does)
@@ -1476,6 +1589,241 @@ async function loadStaff() {
     $("staffCallList").replaceChildren(callTable(calls, false));
   }
 }
+
+
+// ---------------- patients and checks (staff) ----------------
+let patient = null, patEditing = null;
+const SEX = { male: "male", female: "female", other: "other" };
+const ageSex = p => [p.age != null ? `${p.age} y` : null, SEX[p.sex]].filter(Boolean).join(", ");
+function checkLine(c) {
+  if (!c) return "";
+  const r = c.result;
+  return c.kind === "heart_rate" ? `Heart rate ${r.bpm} BPM, ${r.verdict === "Reliable" ? "reliable" : "retake"}`
+    : `ECG ${ECG_WORD[r.result] || r.result}`;
+}
+const ECG_WORD = { NORMAL: "normal", ABNORMAL: "abnormal", "NOT SURE": "not sure", RETAKE: "retake" };
+
+async function loadPatients() {
+  const q = $("patSearch").value.trim();
+  const list = await api(`/api/patients${q ? `?q=${encodeURIComponent(q)}` : ""}`).catch(e => { toast(e.message); return []; });
+  $("patEmpty").classList.toggle("hidden", !!list.length || !!q);
+  $("patRows").replaceChildren(...list.map(p => { const tr = el("tr");
+    const n = el("td"); n.append(el("b", p.name)); tr.append(n);
+    cell(tr, p.mrn); cell(tr, ageSex(p)); cell(tr, p.phone || ""); cell(tr, checkLine(p.last_check));
+    cell(tr, new Date(p.created_at).toLocaleDateString([], { day: "numeric", month: "short" }));
+    tr.onclick = () => openPatient(p.id); return tr; }));
+}
+let patSearchT; $("patSearch").addEventListener("input", () => { clearTimeout(patSearchT); patSearchT = setTimeout(loadPatients, 250); });
+
+function patientForm(p) {
+  patEditing = p;
+  $("patFormTitle").textContent = p ? `Edit ${p.name}` : "Register a patient";
+  $("patSave").textContent = p ? "Save changes" : "Register";
+  $("rName").value = p?.name || ""; $("rMrn").value = p?.mrn || ""; $("rAge").value = p?.age ?? "";
+  $("rSex").value = p?.sex || ""; $("rPhone").value = p?.phone || ""; $("patMsg").textContent = "";
+  show("patientsCard"); $("patForm").classList.remove("hidden"); $("rName").focus();
+}
+$("patNewBtn").onclick = () => patientForm(null);
+$("patCancel").onclick = () => { $("patForm").classList.add("hidden"); if (patEditing) openPatient(patEditing.id); };
+$("patSave").onclick = async () => {
+  const body = { name: $("rName").value.trim(), mrn: $("rMrn").value.trim() || null,
+    age: $("rAge").value === "" ? null : Number($("rAge").value), sex: $("rSex").value || null, phone: $("rPhone").value.trim() || null };
+  if (!body.name) { $("patMsg").textContent = "Enter the patient's name."; return; }
+  try {
+    const p = await api(patEditing ? `/api/patients/${patEditing.id}` : "/api/patients",
+      { method: patEditing ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    $("patForm").classList.add("hidden");
+    toast(patEditing ? "Saved" : `Registered, MR ${p.mrn}`);
+    openPatient(p.id);
+  } catch (e) { $("patMsg").textContent = e.message; }
+};
+
+async function openPatient(id) {
+  hrCleanup();
+  let p;
+  try { p = await api(`/api/patients/${id}`); } catch (e) { toast(e.message); return; }
+  patient = p; show("patientCard");
+  $("ptName").textContent = p.name; $("ptAvatar").replaceChildren(avatar(p.name, "xl"));
+  $("ptMeta").textContent = [p.mrn, ageSex(p), p.phone].filter(Boolean).join(", ");
+  for (const id of ["hrResult", "ecgResult"]) $(id).classList.add("hidden");
+  $("hrIdle").classList.remove("hidden"); $("hrLive").classList.add("hidden"); $("hrErr").textContent = "";
+  resetEcg();
+  const canCheck = can("checks");
+  for (const id of ["hrTile", "ecgTile"]) $(id).classList.toggle("hidden", !canCheck);
+  const st = await api("/api/checks/status").catch(() => null);
+  if (st && !st.heart_rate) { $("hrStart").disabled = true; $("hrErr").textContent = "The heart-rate module is not installed on this scribe."; }
+  if (st && !st.ecg) { $("ecgErr").textContent = st.ecg_problem; }
+  renderChecks(p.checks); renderVisits(p.visits);
+}
+$("ptBack").onclick = () => { hrCleanup(); show("patientsCard"); loadPatients(); };
+$("ptEdit").onclick = () => { hrCleanup(); patientForm(patient); };
+
+function renderChecks(list) {
+  if (!list.length) { $("ptChecks").replaceChildren(el("p", "No checks yet.", "hint")); return; }
+  $("ptChecks").replaceChildren(...list.map(c => {
+    const row = el("div", null, "ckrow"), r = c.result;
+    row.append(el("span", c.kind === "heart_rate" ? "HR" : "ECG", `ico ${c.kind === "heart_rate" ? "hr" : "ecg"}`));
+    const d = el("div");
+    d.append(el("b", checkLine(c)));
+    const extra = c.kind === "heart_rate" ? `trust ${r.trust}/100` : (r.likely_group ? `most like: ${r.likely_group}` : (r.p_abnormal != null ? `chance of abnormal ${Math.round(r.p_abnormal * 100)}%` : ""));
+    d.append(el("small", [when(c.created_at), c.taken_by, extra].filter(Boolean).join(", ")));
+    row.append(d); return row; }));
+}
+
+function renderVisits(list) {
+  if (!list.length) { $("ptVisits").replaceChildren(el("p", "No visits with a doctor yet.", "hint")); return; }
+  $("ptVisits").replaceChildren(...list.map(v => {
+    const d = el("div", null, "pvisit"), top = el("div", null, "top");
+    top.append(el("span", `${when(v.created_at)}, ${v.doctor}`), el("span", v.summary ? "approved" : "not approved yet", "pill"));
+    d.append(top);
+    const s = v.summary;
+    if (!s) { d.append(el("small", "The doctor has not approved the note yet.", "hint")); return d; }
+    const b = el("b", s.chief_complaint || "No complaint recorded"); b.dir = "auto"; d.append(b);
+    const ul = el("ul");
+    const add = (k, t) => { if (t) { const li = el("li"); li.append(el("strong", `${k}: `), t); ul.append(li); } };
+    add("Diagnosis", s.diagnoses.map(x => `${plain(x.name)}${x.certainty === "suspected" ? " (suspected)" : ""}`).join(", "));
+    add("Medicines", s.medications.map(m => [m.name, m.dose, m.frequency, m.duration].filter(Boolean).join(" ")).join("; "));
+    add("Tests", s.tests_ordered.join(", "));
+    add("Advice", s.advice.join("; "));
+    add("Follow-up", s.follow_up.needed ? (s.follow_up.in_days != null ? `in ${s.follow_up.in_days} days` : "needed, date not set") + (s.follow_up.reason ? `, ${s.follow_up.reason}` : "") : "");
+    add("Warning signs", s.red_flags.map(plain).join(", "));
+    d.append(ul); return d; }));
+}
+
+// heart rate: the camera stays in this browser; small JPEG frames go to the scribe, which runs the engine
+let hr = null;
+function hrCleanup() {
+  if (!hr) return;
+  hr.stopped = true;
+  try { hr.ws && hr.ws.readyState === 1 && hr.ws.close(); } catch (e) {}
+  hr.stream?.getTracks().forEach(t => t.stop());
+  hr = null;
+}
+$("hrStart").onclick = async () => {
+  $("hrErr").textContent = ""; $("hrResult").classList.add("hidden");
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 }, facingMode: "user" }, audio: false }); }
+  catch (e) { $("hrErr").textContent = "The camera could not be opened. Allow the camera for this page and close other apps that use it."; return; }
+  const video = $("hrVideo"); video.srcObject = stream; await video.play();
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/patients/${patient.id}/hr`);
+  ws.binaryType = "arraybuffer";
+  hr = { stream, ws, inflight: 0, stopped: false, pid: patient.id };
+  $("hrIdle").classList.add("hidden"); $("hrLive").classList.remove("hidden");
+  $("hrBpm").textContent = "--"; $("hrPhase").textContent = "Starting"; $("hrTrust").textContent = ""; $("hrTip").textContent = ""; $("hrProg").style.width = "0";
+  const grab = document.createElement("canvas"), g = grab.getContext("2d", { willReadFrequently: false });
+  const me_ = hr;
+  const send = () => {
+    if (me_.stopped || ws.readyState !== 1) return;
+    if (me_.inflight < 3 && video.videoWidth) {
+      grab.width = video.videoWidth; grab.height = video.videoHeight;
+      g.drawImage(video, 0, 0);
+      const t = performance.now() / 1000;                 // when the frame was taken: the engine's clock
+      grab.toBlob(async b => {
+        if (!b || me_.stopped || ws.readyState !== 1) return;
+        const head = new DataView(new ArrayBuffer(8)); head.setFloat64(0, t, true);
+        ws.send(new Blob([head.buffer, b])); me_.inflight++;
+      }, "image/jpeg", 0.85);
+    }
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(send); else requestAnimationFrame(send);
+  };
+  ws.onopen = () => send();
+  ws.onmessage = ev => {
+    me_.inflight = Math.max(0, me_.inflight - 1);
+    const s = JSON.parse(ev.data);
+    hrDraw(s);
+    if (s.done) { const pid = me_.pid; hrCleanup(); hrShowResult(s.report, !!s.saved, pid); }
+  };
+  ws.onclose = ev => {
+    if (me_.stopped) return;
+    hrCleanup(); $("hrLive").classList.add("hidden"); $("hrIdle").classList.remove("hidden");
+    $("hrErr").textContent = ev.code === 4403 ? "Your role cannot take checks." : ev.code === 4503 ? "The heart-rate module is not installed on this scribe." : "The connection to the scribe was lost. Try again.";
+  };
+};
+$("hrStop").onclick = () => { if (hr && hr.ws.readyState === 1) hr.ws.send("stop"); else { hrCleanup(); $("hrLive").classList.add("hidden"); $("hrIdle").classList.remove("hidden"); } };
+
+function hrDraw(s) {
+  $("hrBpm").textContent = s.bpm ?? (s.so_far ?? "--");
+  $("hrPhase").textContent = s.phase;
+  $("hrTrust").textContent = s.bpm != null || s.quality ? `Trust ${s.quality}/100, ${s.label}` : "";
+  $("hrTip").textContent = s.status || (s.so_far ? `Result so far: ${s.so_far} BPM` : "");
+  $("hrProg").style.width = `${Math.round(s.progress * 100)}%`;
+  const c = $("hrOverlay"), v = $("hrVideo");
+  c.width = c.clientWidth * devicePixelRatio; c.height = c.clientHeight * devicePixelRatio;
+  const x = c.getContext("2d"); x.clearRect(0, 0, c.width, c.height);
+  if (!s.face || !v.videoWidth) return;
+  // the video is drawn "cover": map frame fractions to the visible box
+  const sc = Math.max(c.width / v.videoWidth, c.height / v.videoHeight);
+  const ox = (c.width - v.videoWidth * sc) / 2, oy = (c.height - v.videoHeight * sc) / 2;
+  const box = (fx, fy, fw, fh) => [ox + fx * v.videoWidth * sc, oy + fy * v.videoHeight * sc, fw * v.videoWidth * sc, fh * v.videoHeight * sc];
+  x.lineWidth = 2 * devicePixelRatio; x.strokeStyle = "#ffffff"; x.strokeRect(...box(...s.face));
+  x.strokeStyle = "#d4f36b";
+  for (const [x1, y1, x2, y2] of s.regions) x.strokeRect(...box(x1, y1, x2 - x1, y2 - y1));
+}
+
+function hrShowResult(r, saved, pid) {
+  $("hrLive").classList.add("hidden"); $("hrIdle").classList.remove("hidden");
+  const box = $("hrResult"); box.classList.remove("hidden"); box.replaceChildren();
+  if (!r) { box.append(el("p", "No heart rate was found. Use light in front of the face and keep still, then try again.")); return; }
+  const top = el("div");
+  top.append(el("span", r.bpm != null ? `${r.bpm} BPM` : "No reading", "big"),
+             el("span", r.verdict === "Reliable" ? "Reliable" : "Retake", `verdict ${r.verdict === "Reliable" ? "v-good" : "v-retake"}`));
+  box.append(top, el("p", r.next || r.reason || ""));
+  box.append(el("div", `Trust ${r.trust}/100, ${r.readings} readings${r.band ? `, ${r.band}` : ""}. ${saved ? "Saved to the patient's checks." : "Not saved."}`, "meta"));
+  if (saved && pid === patient?.id) api(`/api/patients/${pid}`).then(p => { patient = p; renderChecks(p.checks); }).catch(() => {});
+}
+
+// ECG photo
+function resetEcg() {
+  $("ecgFiles").value = ""; $("ecgThumbs").replaceChildren(); $("ecgRun").disabled = true; $("ecgErr").textContent = "";
+  $("ecgPick").textContent = "Choose or take photos"; $("ecgRotate").value = "0";
+}
+$("ecgFiles").onchange = () => {
+  const files = [...$("ecgFiles").files].slice(0, 4);
+  $("ecgThumbs").replaceChildren(...files.map(f => { const i = el("img"); i.src = URL.createObjectURL(f); i.alt = f.name; return i; }));
+  $("ecgPick").textContent = files.length ? `${files.length} photo${files.length === 1 ? "" : "s"} chosen` : "Choose or take photos";
+  $("ecgRun").disabled = !files.length; $("ecgResult").classList.add("hidden"); $("ecgErr").textContent = "";
+};
+$("ecgRun").onclick = async () => {
+  const files = [...$("ecgFiles").files].slice(0, 4);
+  if (!files.length) return;
+  const fd = new FormData(); files.forEach(f => fd.append("photos", f)); fd.append("rotate", $("ecgRotate").value);
+  const b = $("ecgRun"); b.disabled = true; b.textContent = "Reading the ECG"; $("ecgErr").textContent = "";
+  const pid = patient.id;
+  try {
+    const out = await api(`/api/patients/${pid}/ecg`, { method: "POST", body: fd });
+    if (pid !== patient?.id) return;
+    const r = out.result, box = $("ecgResult"); box.classList.remove("hidden"); box.replaceChildren();
+    const cls = { NORMAL: "v-good", ABNORMAL: "v-bad", "NOT SURE": "v-unsure", RETAKE: "v-retake" }[r.result];
+    const top = el("div");
+    top.append(el("span", { NORMAL: "Normal", ABNORMAL: "Abnormal", "NOT SURE": "Not sure", RETAKE: "New photo needed" }[r.result], "big"));
+    if (r.result !== "RETAKE") top.append(el("span", `chance of abnormal ${Math.round(r.p_abnormal * 100)}%`, `verdict ${cls}`));
+    box.append(top, el("p", r.message));
+    if (r.likely_group) box.append(el("p", `Most like: ${r.likely_group}.`));
+    const bad = (r.photos || []).filter(p => !p.usable).length;
+    box.append(el("div", [`${r.n_used ?? 0} of ${r.photos?.length || files.length} photo${files.length === 1 ? "" : "s"} used`, bad ? `${bad} could not be read` : "", r.model, `${r.seconds} s`, out.saved ? "Saved to the patient's checks" : "Not saved"].filter(Boolean).join(", "), "meta"));
+    if (out.saved) { const p = await api(`/api/patients/${pid}`); patient = p; renderChecks(p.checks); }
+  } catch (e) { $("ecgErr").textContent = e.message; }
+  finally { b.disabled = false; b.textContent = "Read the ECG"; }
+};
+
+// doctor's consent form: fill from the register, and show the patient's latest checks
+async function fillFromRegister() {
+  const mrn = $("pMrn").value.trim(), box = $("regChecks");
+  box.classList.add("hidden");
+  if (!mrn || !(can("patients") || can("record"))) return;
+  const p = await api(`/api/patients/by-mrn?mrn=${encodeURIComponent(mrn)}`).catch(() => null);
+  if (!p) return;
+  if (!$("pName").value.trim()) $("pName").value = p.name;
+  if ($("pAge").value === "" && p.age != null) $("pAge").value = p.age;
+  if (!$("pSex").value && p.sex) $("pSex").value = p.sex;
+  if (!$("pPhone").value.trim() && p.phone) $("pPhone").value = p.phone;
+  if (p.checks.length) {
+    const latest = {}; for (const c of p.checks) latest[c.kind] ??= c;
+    box.replaceChildren(el("b", "Checks before this visit: "), Object.values(latest).map(c => `${checkLine(c)} (${when(c.created_at)})`).join("; "));
+    box.classList.remove("hidden");
+  }
+}
+$("pMrn").addEventListener("change", fillFromRegister);
 
 // ---------------- follow-up calls ----------------
 const CALL_STATUS = { scheduled: "scheduled", calling: "calling now", completed: "done", no_answer: "no answer",

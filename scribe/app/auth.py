@@ -80,12 +80,15 @@ OPEN_API = OPEN_PATHS | {"/api/me"}
 
 # what each role may do (checked in main.py)
 PERMISSIONS = {
-    "doctor": {"record", "clinical_own", "history", "stats", "calls_own"},
-    "staff": {"visits_basic", "calls_basic"},
-    "admin": {"clinical_all", "history", "stats", "visits_basic", "users", "audit", "compliance", "calls_all"},
+    # patients: the register (see, add, change); checks: heart rate from the face and ECG photos;
+    # visit_summary: what the doctor approved (complaint, diagnoses, medicines, tests, advice, follow-up), no transcript
+    "doctor": {"record", "clinical_own", "history", "stats", "calls_own", "patients", "checks"},
+    "staff": {"visits_basic", "calls_basic", "patients", "checks", "visit_summary"},
+    "admin": {"clinical_all", "history", "stats", "visits_basic", "users", "audit", "compliance", "calls_all",
+              "patients", "visit_summary"},
     # no accounts yet (laptop demo, or the shared access code): everything, as before
     "legacy": {"record", "clinical_all", "history", "stats", "visits_basic", "users", "audit", "edit_any",
-               "compliance", "calls_all", "calls_basic"},
+               "compliance", "calls_all", "calls_basic", "patients", "checks", "visit_summary"},
 }
 
 

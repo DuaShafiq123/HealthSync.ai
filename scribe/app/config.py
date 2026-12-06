@@ -78,6 +78,8 @@ class Settings:
     # "on": tell doctor and patient apart by voice; "off": the note AI works it out from the words
     diarize: str = field(default_factory=lambda: os.environ.get("SCRIBE_DIARIZE", "off"))
     diarize_models: str = field(default_factory=lambda: os.environ.get("SCRIBE_DIARIZE_MODELS", "/models/diarize"))
+    # staff checks: folder with Dua's 5 ECG weight files (ecg_parth3_fold0-4.pt); heart rate needs no files
+    ecg_models: str = field(default_factory=lambda: os.environ.get("SCRIBE_ECG_MODELS", "/finetuned/ecg"))
 
 
 def get_settings() -> Settings:

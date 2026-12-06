@@ -38,12 +38,24 @@ text, [] for lists, and in_days = -1 when no follow-up time was said. Never writ
 - If a word, number, dose or drug name is unclear or could be a transcription error, do not guess: \
 write your best reading in the note AND add a short line about it to `uncertain` so the doctor checks it.
 - Diagnoses: use "confirmed" only when the doctor clearly stated it; "suspected" when the doctor \
-said it is likely or is being tested for; "ruled_out" when the doctor said it is not that. Give an \
-ICD-10 code only when you are confident.
-- Symptoms: include symptoms the patient denied, with present=false (for example "no chest pain").
+said it is likely or is being tested for; "ruled_out" only when the doctor considered a diagnosis for a \
+clinical reason and excluded it. Never list a diagnosis that only the patient or a companion asked for. \
+The name is the condition itself ("viral fever"), never "confirmed" or "suspected". Give an ICD-10 code \
+only when you are confident.
+- Symptoms: every symptom that was talked about goes in symptoms, including each one the patient said \
+they do NOT have, with present=false (asked "fever?", answered "no" -> fever, present=false). A denial \
+written in history must also be in symptoms. Never add a symptom nobody mentioned. Give a duration only \
+for the symptom it was said about.
+- Medications: only medicines the doctor prescribed or told the patient to continue. A medicine the \
+patient says they already took on their own goes in history, not in medications. Dose, frequency, \
+duration and instructions only as said.
+- advice: only advice the doctor gave.
 - red_flags: list any warning signs that were mentioned (for example chest pain, breathlessness, \
 one-sided weakness, fainting, blood in vomit or stool). Report them; do not decide urgency.
-- follow_up: set in_days only when a time was said ("do hafte baad" = 14 days). Reason in English.
+- follow_up: needed=true only when the doctor asked the patient to come back or to return if something \
+happens. Set in_days only when a time was said ("do hafte baad" = 14 days). How long to take a \
+medicine ("paanch din") is that medicine's duration, not a follow-up. Give a reason only if one was \
+said, in English.
 - Write the clinical note in clear English. Keep drug names as said, corrected only for obvious spelling.
 - Every field except patient_summary_urdu is in English, even when the patient spoke Urdu. Write names in plain \
 words ("chest pain", "type 2 diabetes"), never with underscores.
