@@ -10,6 +10,7 @@ fatima.noor@healthsync.demo, password Demo@1234. New patients can sign up.
 """
 import io
 import os
+import re
 from datetime import datetime, timedelta
 import sys
 import time
@@ -22,6 +23,7 @@ import pandas as pd
 import streamlit as st
 
 import hs_explain
+import hs_llm
 import hs_report
 import hs_store
 import hs_ui
@@ -418,6 +420,84 @@ def page_login():
 
 
 # ------------------------------------------------------------------ patient pages
+# ------------------------------------------------------------------ AI helper (LLM, see hs_llm.py)
+def type_out(text, delay=0.02):
+    """Shows the answer word by word, like it is being written live."""
+    for word in re.split(r"(\s+)", text):
+        yield word
+        time.sleep(delay)
+
+
+SPARK = ('<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" '
+         'stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/>'
+         '<path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>')
+
+
+def ai_header(title, subtitle, steps):
+    chips = "".join(f'<span class="hs-badge" style="background:{"#E1F5EC" if ok else "#EAF2FF"};color:{"#0E7A55" if ok else "#0A56E8"}">'
+                    f'{"✓ " if ok else ""}{html.escape(t)}</span>' for t, ok in steps)
+    st.markdown(f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:6px">'
+                f'<span style="width:42px;height:42px;border-radius:12px;background:#1E6BFF;display:flex;align-items:center;'
+                f'justify-content:center;animation:hsBeat 2.4s ease-in-out infinite">{SPARK}</span>'
+                f'<div><div style="font-size:19px;font-weight:800">{html.escape(title)}</div>'
+                f'<div class="hs-tile-f">{html.escape(subtitle)}</div></div>'
+                f'<div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">{chips}</div></div>', unsafe_allow_html=True)
+
+
+def thinking(slot, text):
+    slot.markdown(f'<p class="hs-shimmer" style="font-weight:700;font-size:16px;margin:6px 0">{html.escape(text)}</p>',
+                  unsafe_allow_html=True)
+
+
+def ai_helper_card(user, checks, last_hr):
+    """Patient home: the AI explains the latest results in simple words and answers short questions."""
+    profile = hs_store.get_profile(user["id"]) or {}
+    last = checks[0] if checks else None
+    key = f"{user['id']}-{last['id'] if last else 0}-{last_hr['id'] if last_hr else 0}"
+    with card("ai"):
+        ai_header("Your AI helper", "Explains your ECG and heart rate in simple words · not a doctor",
+                  [("Read ECG result", bool(last)), ("Read heart rate", bool(last_hr)),
+                   ("Explained", st.session_state.get("ai_key") == key)])
+        if st.session_state.get("ai_key") != key:
+            slot = st.empty()
+            thinking(slot, "Thinking about your results…")
+            text, source = hs_llm.explain(profile, last, last_hr)
+            slot.empty()
+            st.write_stream(type_out(text))
+            st.session_state.update(ai_key=key, ai_text=text, ai_source=source, ai_chat=[])
+        else:
+            st.markdown(st.session_state.ai_text)
+        for m in st.session_state.get("ai_chat", []):
+            with st.chat_message(m["role"], avatar="🙂" if m["role"] == "user" else "✨"):
+                st.markdown(m["content"])
+        question = None
+        c1, c2, c3 = st.columns(3)
+        for col, q in zip((c1, c2, c3), ("Is this serious?", "What should I do today?", "Explain in Urdu")):
+            if col.button(q, key=f"ask_{q}", width="stretch"):
+                question = q
+        with st.form("ask_ai", clear_on_submit=True, border=False):
+            a, b = st.columns([5, 1], vertical_alignment="bottom")
+            typed = a.text_input("Ask the AI helper", placeholder="Ask anything about your result…", label_visibility="collapsed")
+            if b.form_submit_button("Send", type="primary", width="stretch") and typed.strip():
+                question = typed.strip()
+        if question:
+            history = [{"role": "assistant", "content": st.session_state.ai_text}] + st.session_state.get("ai_chat", [])
+            with st.chat_message("user", avatar="🙂"):
+                st.markdown(question)
+            with st.chat_message("assistant", avatar="✨"):
+                slot = st.empty()
+                thinking(slot, "Writing…")
+                reply, source = hs_llm.answer(profile, last, last_hr, history, question)
+                slot.empty()
+                st.write_stream(type_out(reply))
+            st.session_state.ai_chat = st.session_state.get("ai_chat", []) + [
+                {"role": "user", "content": question}, {"role": "assistant", "content": reply}]
+            st.session_state.ai_source = source
+        source = st.session_state.get('ai_source', hs_llm.helper_name())
+        why = f" (LLM not used: {hs_llm.offline_reason()})" if source == "offline helper" and hs_llm.offline_reason() else ""
+        st.caption(f"Answers by: {source}{why}. The AI helper can make mistakes. It does not replace your doctor.")
+
+
 def greeting():
     hour = datetime.now().hour
     return "Good morning" if hour < 12 else ("Good afternoon" if hour < 17 else "Good evening")
@@ -483,6 +563,7 @@ def page_patient_home():
                             f'<div style="height:8px;border-radius:8px;background:#EEF4FF;overflow:hidden"><div style="width:{share:.0%};'
                             f'height:8px;border-radius:8px;background:#1E6BFF;animation:hsGrow 1.4s ease-out .5s both"></div></div>', 0.34))
     st.markdown('<div class="hs-tiles">' + "".join(tiles) + '</div>', unsafe_allow_html=True)
+    ai_helper_card(user, checks, last_hr)
 
     if not checks:
         st.markdown('<div class="hs-kicker" style="margin-top:18px">How it works</div>' + login_steps(), unsafe_allow_html=True)
@@ -796,6 +877,21 @@ def page_doctor_review():
             result_card(ch["result"], ch.get("p_abnormal"), ch["created"], ch.get("likely_group"))
             if ch.get("groups"):
                 group_chart(ch["groups"])
+        with card(f"aisum_{cid}"):
+            done = st.session_state.get(f"ai_sum_{cid}")
+            ai_header(f"AI summary · {ch['patient_name']}", "Draft from the ECG result, heart rate and profile · you decide",
+                      [("Ready", True)] if done else [])
+            if done:
+                st.markdown(done[0])
+                st.caption(f"Written by: {done[1]}. Check it before you use it.")
+            elif st.button("✨  Write AI summary", key=f"ai_sum_btn_{cid}", width="stretch"):
+                slot = st.empty()
+                thinking(slot, "Reading the check and writing a summary…")
+                text, source = hs_llm.doctor_summary(ch, hs_store.latest_hr(ch["user_id"]))
+                slot.empty()
+                st.write_stream(type_out(text))
+                st.session_state[f"ai_sum_{cid}"] = (text, source)
+                st.caption(f"Written by: {source}. Check it before you use it.")
         with card():
             with st.form(f"review_{cid}"):
                 current = ch.get("review_decision")
@@ -884,7 +980,8 @@ nav = st.navigation(list(PAGES.values()))
 
 
 def log_out():
-    for k in ["user", "last_decision", "last_check_id", "review_id", "review_saved", "hr_go", "hr_saved", "toasted", "doc_filter"]:
+    for k in ["user", "last_decision", "last_check_id", "review_id", "review_saved", "hr_go", "hr_saved", "toasted", "doc_filter",
+              "ai_key", "ai_text", "ai_source", "ai_chat"]:
         st.session_state.pop(k, None)
 
 

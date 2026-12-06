@@ -2,3 +2,5 @@
 test_photos/
 # App database and the photos people check in the app (private, stays on this computer)
 app_data/
+# LLM API key for the AI helper (private, never upload)
+.streamlit/secrets.toml
