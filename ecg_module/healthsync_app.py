@@ -10,6 +10,7 @@ fatima.noor@healthsync.demo, password Demo@1234. New patients can sign up.
 """
 import io
 import os
+from datetime import datetime, timedelta
 import sys
 import time
 
@@ -20,8 +21,10 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import hs_explain
 import hs_report
 import hs_store
+import hs_ui
 from ecg_predict import ECGPredictor, load_photo, photo_check
 
 # Heart-rate module (Abeera, hr_module/hr_engine.py) is used as it is: this app only calls it.
@@ -36,109 +39,20 @@ HR_DURATION = 30                       # seconds of the guided check, after the 
 HR_WAIT_LIMIT = 75                     # give up if no steady reading after this many seconds
 
 APP_NAME = "HealthSync"
+TAGLINE = "Check your heart from your phone. AI reads your ECG photo, and a doctor confirms the result."
 MODEL_NAME = "Part H3 + TTA (D36)"
 
-st.set_page_config(page_title=f"{APP_NAME} - ECG photo check", page_icon="🫀", layout="wide",
+st.set_page_config(page_title=f"{APP_NAME} AI - heart screening", page_icon="🫀", layout="wide",
                    initial_sidebar_state="auto")   # auto: menu open on a laptop, closed on a phone (open it with »)
 
-# ------------------------------------------------------------------ Glass Teal style
-st.markdown("""
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
-<style>
-html, body, [class*="css"], .stApp, .stMarkdown, button, input, textarea, select { font-family: 'Figtree', system-ui, sans-serif !important; }
-.stApp {
-  background-color: #0F5257;
-  background-image:
-    linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px),
-    linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
-  background-size: 110px 110px, 110px 110px, 22px 22px, 22px 22px;
-  background-attachment: fixed;
-  color: #FFFFFF;
-}
-[data-testid="stHeader"] { background: transparent; }
-[data-testid="stSidebar"] { background: rgba(10,40,44,0.72); backdrop-filter: blur(22px); border-right: 1px solid rgba(255,255,255,0.18); }
-[data-testid="stSidebar"] * { color: #FFFFFF !important; }
-h1, h2, h3, h4, p, label, span, li, .stMarkdown { color: #FFFFFF; }
-.stCaption, [data-testid="stCaptionContainer"] { color: #E3FAF8 !important; }
-[class*="st-key-card_"] {
-  background: rgba(255,255,255,0.14) !important; border: 1px solid rgba(255,255,255,0.32) !important;
-  border-radius: 26px !important; backdrop-filter: blur(22px); padding: 20px 22px !important;
-}
-[data-testid="stForm"] { border: none !important; padding: 0 !important; }
-#MainMenu, [data-testid="stMainMenu"], [data-testid="stToolbarActions"], [data-testid="stStatusWidget"],
-[data-testid="stDecoration"], .stDeployButton, [data-testid="stAppDeployButton"] { display: none !important; }
-[data-testid="stToolbar"] { background: transparent !important; }  /* kept: it holds the button that opens the menu again */
-[data-testid="InputInstructions"] { display: none !important; }
-[data-testid="stPageLink"] a { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.3);
-  border-radius: 14px; padding: 8px 6px; justify-content: center; white-space: nowrap; }
-[data-testid="stPageLink"] a p { font-size: 14px; font-weight: 700; }
-.st-key-logout_top button { min-height: 42px; }
-[data-testid="stPageLink"] a[aria-current="page"], [data-testid="stPageLink-NavLink"][aria-current="page"] { background: #FFFFFF; }
-[data-testid="stPageLink"] a[aria-current="page"] p, [data-testid="stPageLink"] a[aria-current="page"] span { color: #0F5257 !important; font-weight: 800; }
-[data-testid="stSidebar"][aria-expanded="true"] { min-width: 250px !important; max-width: 250px !important; }
-[data-testid="stSidebarCollapseButton"], [data-testid="stSidebarCollapseButton"] * { visibility: visible !important; opacity: 1 !important; }
-[data-testid="stSidebarCollapseButton"] button { background: rgba(255,255,255,0.16) !important; border-radius: 10px !important; }
-[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button {
-  background: #FFFFFF !important; color: #0F5257 !important; border-radius: 12px !important;
-  width: 44px !important; height: 44px !important; box-shadow: 0 4px 14px rgba(0,0,0,0.25) !important; }
-[data-testid="stExpandSidebarButton"] *, [data-testid="stSidebarCollapsedControl"] button * { color: #0F5257 !important; fill: #0F5257 !important; }
-[data-testid="stSidebarNav"] a { border-radius: 14px; padding: 10px 12px; margin: 3px 0; }
-[data-testid="stSidebarNav"] a:hover { background: rgba(255,255,255,0.14); }
-[data-testid="stSidebarNav"] a[aria-current="page"] { background: #FFFFFF; }
-[data-testid="stSidebarNav"] a[aria-current="page"] * { color: #0F5257 !important; font-weight: 800; }
-[data-testid="stSidebarNav"] a span { font-size: 15px; font-weight: 700; }
-.stButton > button, .stDownloadButton > button, [data-testid="stFormSubmitButton"] > button {
-  background: #FFFFFF; color: #0F5257 !important; border: none; border-radius: 16px; font-weight: 800; min-height: 48px;
-}
-.stButton > button p, .stDownloadButton > button p, [data-testid="stFormSubmitButton"] > button p { color: #0F5257 !important; }
-.stButton > button:hover, .stDownloadButton > button:hover { background: #E3FAF8; color: #0F5257; }
-.stTextInput input, .stNumberInput input, .stTextArea textarea, [data-baseweb="select"] > div {
-  background: rgba(255,255,255,0.92) !important; color: #0F5257 !important; border-radius: 12px !important;
-}
-[data-testid="stTextInputRootElement"] { background: rgba(255,255,255,0.92) !important; border-radius: 12px !important; border-color: transparent !important; }
-[data-testid="stTextInputRootElement"] input, [data-testid="stTextInputRootElement"] > div { background: transparent !important; }
-[data-testid="stTextInputRootElement"] button { background: transparent !important; }
-[data-testid="stTextInputRootElement"] button, [data-testid="stTextInputRootElement"] button * { color: #0F5257 !important; fill: #0F5257 !important; opacity: 1 !important; }
-input::-ms-reveal, input::-ms-clear { display: none !important; }
-[data-testid="stExpander"] summary, [data-testid="stExpander"] summary * { color: #0F5257 !important; font-weight: 700; }
-@media (max-width: 640px) {   /* phones: room at the top for the white menu button */
-  .block-container, [data-testid="stMainBlockContainer"] { padding-top: 4.2rem !important; }
-}
-[data-testid="stFileUploaderDropzone"] { background: rgba(255,255,255,0.12); border: 1px dashed rgba(255,255,255,0.5); border-radius: 20px; }
-[data-testid="stMetric"] { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.32); border-radius: 22px; padding: 14px 18px; }
-[data-testid="stMetricValue"], [data-testid="stMetricLabel"] p { color: #FFFFFF !important; }
-.stTabs [data-baseweb="tab"] p { color: #E3FAF8; font-weight: 700; }
-.stTabs [aria-selected="true"] p { color: #FFFFFF; }
-.hs-hero { font-size: 44px; margin-bottom: 8px !important; color: #FFFFFF; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; margin: 0; }
-.hs-kicker { margin-bottom: 6px; font-size: 13px; font-weight: 700; color: #E3FAF8; letter-spacing: 0.06em; }
-.hs-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.22); font-size: 12px; font-weight: 700; }
-.hs-result { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
-.hs-icon { width: 58px; height: 58px; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 800; flex-shrink: 0; }
-.hs-big { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
-.hs-sub { font-size: 15px; color: #E3FAF8; }
-.hs-bar { display: flex; gap: 3px; margin: 14px 0 6px; }
-.hs-bar span { flex: 1; height: 10px; border-radius: 3px; background: rgba(255,255,255,0.22); }
-.hs-row { display: flex; justify-content: space-between; font-size: 13px; }
-.hs-next { margin-top: 14px; padding: 14px 16px; border-radius: 16px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28); }
-.hs-next-t { font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #E3FAF8; text-transform: uppercase; margin-bottom: 4px; }
-.hs-next-x { font-size: 16px; font-weight: 700; color: #FFFFFF; line-height: 1.4; }
-.hs-doc { margin-top: 8px; font-size: 14px; color: #E3FAF8; }
-.hs-doc-note { margin-top: 4px; font-size: 15px; color: #FFFFFF; font-style: italic; }
-.hs-emergency { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(229,72,77,0.38); border: 1px solid #E5484D; color: #FFFFFF; font-size: 14px; font-weight: 700; }
-</style>
-""", unsafe_allow_html=True)
+# ------------------------------------------------------------------ look (white and blue, live) - see hs_ui.py
+st.markdown(hs_ui.THEME_CSS, unsafe_allow_html=True)
 
-ECG_LINE = ('<svg width="100%" height="54" viewBox="0 0 306 56" preserveAspectRatio="none" fill="none">'
-            '<path d="M0 34h34l6-9 6 9h9l5 7 7-37 7 45 6-15h40l6-9 6 9h9l5 7 7-37 7 45 6-15h40l6-9 6 9h9l5 7 7-37 7 45 6-15h4" '
-            'stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>')
-
-RESULT_STYLE = {
-    "NORMAL": ("✓", "rgba(74,222,128,0.18)", "#86EFAC", "#4ADE80", "Normal", "No clear sign of a problem was found"),
-    "ABNORMAL": ("!", "rgba(229,72,77,0.22)", "#FECACA", "#E5484D", "Abnormal", "Signs of a possible heart problem"),
-    "NOT SURE": ("?", "rgba(242,184,128,0.25)", "#FDE0C2", "#F2B880", "Not sure", "The AI is not sure about this ECG"),
-    "RETAKE": ("↻", "rgba(255,255,255,0.18)", "#FFFFFF", "#FFFFFF", "Retake", "A new, clear photo of the ECG paper is needed"),
+RESULT_STYLE = {   # icon, icon background, icon colour, bar colour, word, short text
+    "NORMAL": ("✓", "#E1F5EC", "#0E7A55", "#12A37A", "Normal", "No clear sign of a problem was found"),
+    "ABNORMAL": ("!", "#FDECEC", "#B4232A", "#E5484D", "Abnormal", "Signs of a possible heart problem"),
+    "NOT SURE": ("?", "#FFF4DC", "#8A5300", "#F0A01E", "Not sure", "The AI is not sure about this ECG"),
+    "RETAKE": ("↻", "#EEF4FF", "#0A56E8", "#9CC0FF", "Retake", "A new, clear photo of the ECG paper is needed"),
 }
 RESULT_LABEL = {"NORMAL": "✓ Normal", "ABNORMAL": "! Abnormal", "NOT SURE": "? Not sure", "RETAKE": "↻ Retake"}
 REVIEW_CHOICES = ["Agree with AI", "Disagree - looks normal", "Disagree - looks abnormal", "Repeat the ECG", "Refer to cardiologist"]
@@ -174,7 +88,7 @@ def result_card(result, p_abnormal=None, when=None, likely_group=None):
     if p_abnormal is not None:
         parts.append(f'<div class="hs-bar">{bars}</div>')
     if left or right:
-        parts.append(f'<div class="hs-row"><b>{left}</b><span style="color:#E3FAF8">{right}</span></div>')
+        parts.append(f'<div class="hs-row"><b>{left}</b><span>{right}</span></div>')
     st.markdown("".join(parts), unsafe_allow_html=True)
 
 
@@ -183,15 +97,38 @@ def group_chart(groups):
     df = pd.DataFrame({"Group": list(groups.keys()), "Chance": list(groups.values())})
     base = alt.Chart(df).encode(
         x=alt.X("Group:N", sort=None, title=None,
-                axis=alt.Axis(labelColor="#FFFFFF", labelFontSize=13, labelAngle=0, labelLimit=200,
-                              labelExpr="length(datum.label) > 14 ? split(datum.label, ' ') : datum.label", ticks=False, domainColor="rgba(255,255,255,0.4)")),
+                axis=alt.Axis(labelColor="#33435E", labelFontSize=13, labelAngle=0, labelLimit=200,
+                              labelExpr="length(datum.label) > 14 ? split(datum.label, ' ') : datum.label", ticks=False, domainColor="#DCE8FA")),
         y=alt.Y("Chance:Q", scale=alt.Scale(domain=[0, 1]), title=None,
-                axis=alt.Axis(format="%", values=[0, 0.25, 0.5, 0.75, 1], labelColor="#E3FAF8",
-                              gridColor="rgba(255,255,255,0.15)", domain=False, ticks=False)))
-    chart = (base.mark_bar(color="#FFFFFF", cornerRadiusTopLeft=6, cornerRadiusTopRight=6, size=46) +
-             base.mark_text(baseline="bottom", dy=-6, color="#FFFFFF", fontWeight="bold", fontSize=13)
+                axis=alt.Axis(format="%", values=[0, 0.25, 0.5, 0.75, 1], labelColor="#5A6B85",
+                              gridColor="#EEF2F8", domain=False, ticks=False)))
+    chart = (base.mark_bar(color="#1E6BFF", cornerRadiusTopLeft=8, cornerRadiusTopRight=8, size=46) +
+             base.mark_text(baseline="bottom", dy=-6, color="#0F1E3D", fontWeight="bold", fontSize=13)
              .encode(text=alt.Text("Chance:Q", format=".0%")))
     st.altair_chart(chart.properties(height=260, background="transparent").configure_view(strokeWidth=0), width="stretch")
+
+
+@st.cache_data(show_spinner="Finding where the AI looked...", max_entries=64)
+def focus_picture(crop_path, result):
+    """The ECG grid with a glow where the AI looked (Grad-CAM, see hs_explain.py). Kept in memory after the first time."""
+    from PIL import Image
+    crop = np.asarray(Image.open(crop_path).convert("RGB"))
+    return hs_explain.explain(get_predictor(), crop, result)
+
+
+FOCUS_NOTE = ("The glow shows the parts of the ECG that mattered most for the AI's answer (Grad-CAM). "
+              "It helps the doctor check the AI. It is not a diagnosis.")
+
+
+def ai_focus(check, key, default_picture=None):
+    """Switch + picture: the ECG as it is, or with the glow where the AI looked."""
+    on = st.toggle("🔍  Show where the AI looked", key=key)
+    if on:
+        st.image(focus_picture(check["crop_path"], check["result"]), width="stretch")
+        st.caption(FOCUS_NOTE)
+    elif default_picture is not None:
+        default_picture()
+    return on
 
 
 def pdf_button(check, key):
@@ -234,7 +171,7 @@ def review_badge(check):
 
 
 # ------------------------------------------------------------------ heart rate (webcam)
-HR_COLOUR = {"Good": "#4ADE80", "OK": "#F2B880", "Poor": "#E5484D"}
+HR_COLOUR = {"Good": "#12A37A", "OK": "#F0A01E", "Poor": "#E5484D"}
 
 
 def hr_card(hr, when=True):
@@ -248,11 +185,11 @@ def hr_card(hr, when=True):
     sub = hr.get("band") if reliable else (hr.get("reason") or "The reading was not reliable")
     pill = f'<span class="hs-pill">{html.escape(hr["created"])}</span><br><br>' if when and hr.get("created") else ""
     st.markdown(
-        pill + f'<div class="hs-result"><span class="hs-icon" style="background:rgba(229,72,77,0.22);color:#FECACA">♥</span>'
+        pill + f'<div class="hs-result"><span class="hs-icon" style="background:#FDECEC">{hs_ui.heart_svg(hr.get("bpm") if reliable else None, 30)}</span>'
         f'<div><div class="hs-big">{big}</div><div class="hs-sub">{html.escape(sub or "")}</div></div></div>'
         f'<div class="hs-bar">{bars}</div>'
         f'<div class="hs-row"><b>Trust score: {trust}/100 ({html.escape(hr.get("label") or "-")})</b>'
-        f'<span style="color:#E3FAF8">{html.escape(hr.get("verdict") or "")}</span></div>'
+        f'<span>{html.escape(hr.get("verdict") or "")}</span></div>'
         f'<div class="hs-next"><div class="hs-next-t">What to do next</div>'
         f'<div class="hs-next-x">{html.escape(hs_report.hr_next_text(hr))}</div></div>', unsafe_allow_html=True)
 
@@ -349,7 +286,7 @@ def page_hr_check():
         def start():
             st.session_state.hr_go = True
             st.session_state.pop("hr_saved", None)
-        st.button("💓  Start heart-rate check", width="stretch", on_click=start)
+        st.button("💓  Start heart-rate check", type="primary", width="stretch", on_click=start)
         saved = st.session_state.get("hr_saved")
         if saved:
             with card():
@@ -379,115 +316,205 @@ def hr_line(user_id):
     return f"💓 {hr['bpm']} BPM" if hr else ""
 
 
-# ------------------------------------------------------------------ login / sign up
-# Look (option C): ECG paper grid on every page (in the main style), a peach heartbeat line, and the 3 steps.
-STEPS_STYLE = """<style>
-.hs-steps { display: flex; align-items: stretch; gap: 10px; margin: 22px 0 6px; }
-.hs-step { flex: 1; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.3); border-radius: 18px;
-  padding: 14px 10px; text-align: center; backdrop-filter: blur(10px); }
-.hs-step svg { width: 30px; height: 30px; }
-.hs-step-n { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; color: #F2B880; margin-top: 6px; }
-.hs-step-t { font-size: 14px; font-weight: 700; color: #FFFFFF; line-height: 1.25; }
-.hs-arrow { display: flex; align-items: center; color: #CFE7E6; font-size: 20px; }
-</style>"""
-ECG_LINE_PEACH = ECG_LINE.replace('stroke="#FFFFFF" stroke-width="2.2"', 'stroke="#F2B880" stroke-width="2.6"')
-_ICON = ('<svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" '
-         'stroke-linejoin="round">{}</svg>')
-STEP_ICONS = {
-    "camera": _ICON.format('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/>'
-                           '<circle cx="12" cy="13" r="3.5"/>'),
-    "heart": _ICON.format('<path d="M19.5 12.6 12 20l-7.5-7.4A5 5 0 0 1 12 6a5 5 0 0 1 7.5 6.6z"/>'
-                          '<path d="M3.5 12.5h4l1.5-2.5 2.5 5 1.5-2.5h7"/>'),
-    "stethoscope": _ICON.format('<path d="M6 4H5a1 1 0 0 0-1 1v4a5 5 0 0 0 10 0V5a1 1 0 0 0-1-1h-1"/>'
-                                '<path d="M9 14v1a5 5 0 0 0 10 0v-2"/><circle cx="19" cy="11" r="2"/>'),
-}
+# ------------------------------------------------------------------ opening screen, login / sign up
+def page_splash():
+    """First screen: logo, name, one-line story of the project, and two ways in."""
+    st.markdown(hs_ui.SPLASH_PAGE_CSS + hs_ui.splash_html(TAGLINE), unsafe_allow_html=True)
+    _, a, b, _ = st.columns([1.2, 1, 1, 1.2])
+
+    def go(role):
+        st.session_state.splash_seen = True
+        st.session_state.login_as = role
+    a.button("👤  I'm a patient", type="primary", width="stretch", key="go_patient", on_click=go, args=("patient",))
+    b.button("🩺  I'm a doctor", width="stretch", key="go_doctor", on_click=go, args=("doctor",))
+    st.markdown('<p style="text-align:center;color:#5A6B85;font-size:13px;margin:4px 0 0">FAST NUCES Karachi · '
+                'Final Year Project · Screening tool, not a diagnosis</p>', unsafe_allow_html=True)
+
+
+STEP_CARDS = [("📷", "Step 1", "Photo of your ECG"), ("💓", "Step 2", "Heart rate from the webcam"),
+              ("🤖", "Step 3", "AI reads it in seconds"), ("🩺", "Step 4", "A doctor reviews it")]
 
 
 def login_steps():
-    steps = [("camera", "1", "Photo of your ECG"), ("heart", "2", "AI reads it in seconds"),
-             ("stethoscope", "3", "A doctor reviews it")]
-    parts = ['<div class="hs-steps">']
-    for i, (icon, n, text) in enumerate(steps):
-        if i:
-            parts.append('<div class="hs-arrow">&rarr;</div>')
-        parts.append(f'<div class="hs-step">{STEP_ICONS[icon]}<div class="hs-step-n">STEP {n}</div>'
-                     f'<div class="hs-step-t">{text}</div></div>')
-    parts.append("</div>")
-    return "".join(parts)
+    return ('<div class="hs-tiles" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">' + "".join(
+        f'<div class="hs-tile" style="animation-delay:{0.15 * i + 0.2:.2f}s;align-items:center;text-align:center">'
+        f'<span style="font-size:26px">{icon}</span><span class="hs-tile-l" style="color:#1E6BFF;font-size:12px">{n.upper()}</span>'
+        f'<span style="font-weight:700;font-size:14px">{t}</span></div>' for i, (icon, n, t) in enumerate(STEP_CARDS)) + '</div>')
 
 
 def page_login():
-    st.markdown(STEPS_STYLE, unsafe_allow_html=True)
-    st.write("")
-    left, right = st.columns([1.1, 1], gap="large")
+    if not st.session_state.get("splash_seen"):
+        page_splash()
+        return
+    who = st.session_state.get("login_as")
+    top_l, top_r = st.columns([12, 1], vertical_alignment="center")
+    top_l.markdown(hs_ui.brand_html(), unsafe_allow_html=True)
+
+    def back_home():
+        st.session_state.splash_seen = False
+        st.session_state.pop("login_msg", None)
+    top_r.button("🏠", help="Back to home", on_click=back_home, key="back_home")
+    st.markdown('<div class="hs-kicker" style="margin-top:10px">' + ("Doctor log in" if who == "doctor" else "Welcome")
+                + '</div><div class="hs-hero">Your heart,<br>checked in minutes</div>', unsafe_allow_html=True)
+    row = st.container(key="loginrow")      # the login box gets the same top and bottom as the left side (hs_ui.py)
+    left, right = row.columns([1.1, 1], gap="large")
     with left:
-        st.markdown(f'<div class="hs-kicker">{APP_NAME.upper()} · ECG PHOTO CHECK</div>'
-                    '<div class="hs-hero">Your heart,<br>read in seconds</div>', unsafe_allow_html=True)
-        st.markdown(ECG_LINE_PEACH, unsafe_allow_html=True)
-        st.markdown("Take a photo of a paper ECG and get a screening result in seconds. "
-                    "A doctor can then review it. **A screening aid, not a diagnosis.**")
+        st.markdown(hs_ui.ecg_box("Live"), unsafe_allow_html=True)
+        st.markdown(f'<p style="font-size:16px;color:#3A4B68;margin-top:14px">{html.escape(TAGLINE)} '
+                    '<b>A screening aid, not a diagnosis.</b></p>', unsafe_allow_html=True)
         st.markdown(login_steps(), unsafe_allow_html=True)
     with right:
-        with card():
-            tab_in, tab_up = st.tabs(["Log in", "New patient"])
+        with card("login"):
+            st.markdown('<div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">'
+                        '<span style="width:46px;height:46px;border-radius:14px;background:#EAF2FF;display:flex;align-items:center;'
+                        'justify-content:center;font-size:22px">' + ("🩺" if who == "doctor" else "👋") + '</span><div>'
+                        '<div style="font-size:24px;font-weight:800;color:#0F1E3D">Welcome back</div>'
+                        '<div style="font-size:14px;color:#5A6B85">' + ("Log in to see the checks waiting for you"
+                        if who == "doctor" else "Log in to check your heart and see your results") + '</div></div></div>',
+                        unsafe_allow_html=True)
+            if who == "doctor":                 # doctors cannot sign up here, so only the log-in form
+                tab_in, tab_up = st.container(), None
+            else:
+                tab_in, tab_up = st.tabs(["Log in", "New patient"])
             with tab_in:
+                msg = st.session_state.get("login_msg")
+                if msg:                          # shown at the top of the box, above the email field
+                    st.markdown(f'<div style="display:flex;gap:10px;align-items:flex-start;padding:12px 14px;margin:6px 0 10px;'
+                                f'border-radius:14px;background:#FDECEC;border:1px solid #F5B5B7;color:#7A1A1F;font-size:14px;'
+                                f'font-weight:600;animation:hsUp .4s ease-out both"><span style="font-size:16px">⚠️</span>'
+                                f'<span>{html.escape(msg)}</span></div>', unsafe_allow_html=True)
                 with st.form("login"):
-                    u = st.text_input("Email / username")
-                    p = st.text_input("Password", type="password")
-                    if st.form_submit_button("Log in", width="stretch"):
+                    # autocomplete lets the browser offer to save and fill in the email and password
+                    u = st.text_input("Email / username", autocomplete="username")
+                    p = st.text_input("Password", type="password", autocomplete="current-password")
+                    if st.form_submit_button("Log in", type="primary", width="stretch"):
                         user = hs_store.login(u, p)
-                        if user:
+                        want = "doctor" if who == "doctor" else "patient"   # the door the person came in by
+                        if user and user["role"] != want:
+                            st.session_state.login_msg = (f"This is a {user['role']} account. Go back to home and "
+                                                          f"choose \"I'm a {user['role']}\" to log in.")
+                        elif user:
+                            st.session_state.pop("login_msg", None)
                             st.session_state.user = user
-                            st.rerun()
-                        st.error("Wrong username or password.")
-            with tab_up:
-                with st.form("signup"):
-                    name = st.text_input("Full name")
-                    c1, c2 = st.columns(2)
-                    age = c1.number_input("Age", 1, 120, 30)
-                    sex = c2.selectbox("Sex", ["Female", "Male", "Other"])
-                    phone = st.text_input("Phone (optional)")
-                    u2 = st.text_input("Email / username to log in with")
-                    p2 = st.text_input("Choose a password", type="password")
-                    if st.form_submit_button("Create account", width="stretch"):
-                        user, err = hs_store.register_patient(u2, p2, name, age, sex, phone)
-                        if user:
-                            st.session_state.user = user
-                            st.rerun()
-                        st.error(err)
+                        else:
+                            st.session_state.login_msg = "Wrong email or password. Please try again."
+                        st.rerun()
+            if tab_up is not None:
+                with tab_up:
+                    with st.form("signup"):
+                        name = st.text_input("Full name")
+                        c1, c2 = st.columns(2)
+                        age = c1.number_input("Age", 1, 120, 30)
+                        sex = c2.selectbox("Sex", ["Female", "Male", "Other"])
+                        phone = st.text_input("Phone (optional)")
+                        u2 = st.text_input("Email / username to log in with", autocomplete="username")
+                        p2 = st.text_input("Choose a password", type="password", autocomplete="new-password")
+                        if st.form_submit_button("Create account", type="primary", width="stretch"):
+                            user, err = hs_store.register_patient(u2, p2, name, age, sex, phone)
+                            if user:
+                                st.session_state.user = user
+                                st.rerun()
+                            st.error(err)
 
 
 # ------------------------------------------------------------------ patient pages
+def greeting():
+    hour = datetime.now().hour
+    return "Good morning" if hour < 12 else ("Good afternoon" if hour < 17 else "Good evening")
+
+
+def result_badge(result):
+    icon, bg, fg, *_ = RESULT_STYLE.get(result, RESULT_STYLE["RETAKE"])
+    return f'<span class="hs-badge" style="background:{bg};color:{fg}">{result.title()}</span>'
+
+
 def page_patient_home():
     user = st.session_state.user
     checks = hs_store.checks_for_patient(user["id"])
-    st.markdown(f'<div class="hs-kicker">WELCOME</div><div class="hs-hero">Hi, {user["full_name"].split()[0]}</div>',
-                unsafe_allow_html=True)
-    st.write("")
     last_hr = hs_store.latest_hr(user["id"])
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("ECG checks", len(checks))
-    c2.metric("Last ECG result", checks[0]["result"].title() if checks else "-")
-    c3.metric("Last heart rate", f"{last_hr['bpm']} BPM" if last_hr else "-")
-    c4.metric("Reviewed by doctor", sum(1 for c in checks if c.get("review_decision")))
-    st.write("")
-    with card():
-        st.markdown('<div class="hs-kicker">NEW CHECK</div>', unsafe_allow_html=True)
-        st.markdown(ECG_LINE_PEACH, unsafe_allow_html=True)
-        b1, b2 = st.columns(2)
-        if b1.button("📷  Check a new ECG photo", width="stretch"):
-            st.switch_page(PAGES["new"])
-        if b2.button("💓  Check my heart rate", width="stretch"):
-            st.switch_page(PAGES["hr"])
-    if not checks:
-        st.markdown(STEPS_STYLE + '<div class="hs-kicker" style="margin-top:18px">HOW IT WORKS</div>' + login_steps(),
-                    unsafe_allow_html=True)
+    st.markdown(f'<div class="hs-kicker">{datetime.now().strftime("%A, %d %B")}</div>'
+                f'<div class="hs-hero">{greeting()}, {html.escape(user["full_name"].split()[0])}</div>', unsafe_allow_html=True)
+
+    # big card: ECG paper with a light running round the edge, live heartbeat on the right
+    with st.container(key="hero"):
+        left, right = st.columns([1.15, 1], gap="large", vertical_alignment="center")
+        with left:
+            st.markdown('<span class="hs-pill" style="background:#E6F7F0;color:#0E7A55"><span class="hs-dot" '
+                        'style="background:#0E9F6E;animation:hsLive 1.6s infinite"></span>AI ready</span>'
+                        '<h2 style="margin:12px 0 6px;font-size:30px;font-weight:800">Check a new ECG photo</h2>'
+                        '<p style="margin:0 0 6px;font-size:16px;color:#3A4B68">Take a clear photo of your paper ECG with your '
+                        'phone camera. The AI checks it in seconds, then a doctor reviews it.</p>', unsafe_allow_html=True)
+            b1, b2 = st.columns(2)
+            if b1.button("📷  Start an ECG check", type="primary", width="stretch"):
+                st.switch_page(PAGES["new"])
+            if b2.button("💓  Check my heart rate", width="stretch"):
+                st.switch_page(PAGES["hr"])
+        with right:
+            st.markdown(hs_ui.ecg_box("Live preview"), unsafe_allow_html=True)
+
+    # four live tiles
+    reviewed = sum(1 for c in checks if c.get("review_decision"))
+    week_ago = (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d")
+    this_week = sum(1 for c in checks if c["created"] >= week_ago)
+    per_day = [sum(1 for c in checks if c["created"][:10] <= (datetime.now() - timedelta(days=d)).strftime("%Y-%m-%d"))
+               for d in range(6, -1, -1)]
+    tiles = [hs_ui.tile("ECG checks", len(checks), f"+{this_week} this week", hs_ui.spark(per_day), 0.1)]
     if checks:
-        last = checks[0]
+        _, bg, fg, bar, word, _ = RESULT_STYLE[checks[0]["result"]] if checks[0]["result"] in RESULT_STYLE else RESULT_STYLE["RETAKE"]
+        anim = "hsPulseRed" if checks[0]["result"] == "ABNORMAL" else "hsPulse"
+        tiles.append(hs_ui.tile("Last ECG result", f'<span style="display:inline-flex;align-items:center;gap:10px;color:{fg};font-size:24px">'
+                                f'<span class="hs-dot" style="width:11px;height:11px;background:{bar};animation:{anim} 1.6s infinite"></span>{word}</span>',
+                                checks[0]["created"], "", 0.18))
+    else:
+        tiles.append(hs_ui.tile("Last ECG result", "-", "No checks yet", "", 0.18))
+    if last_hr:
+        bpm = last_hr["bpm"]
+        heart = (f'<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px">'
+                 f'<span style="position:absolute;inset:0;border-radius:50%;background:rgba(229,72,77,.18);'
+                 f'animation:hsRipple {60 / bpm:.2f}s ease-out infinite"></span>{hs_ui.heart_svg(bpm, 26)}</span>')
+        tiles.append(hs_ui.tile("Heart rate (webcam)", f'<span style="display:inline-flex;align-items:center;gap:10px">{heart}{bpm}'
+                                f'<span style="font-size:15px;color:#5A6B85">BPM</span></span>',
+                                f'Trust {last_hr["trust"]}/100 · {last_hr["label"]}', "", 0.26))
+    else:
+        tiles.append(hs_ui.tile("Heart rate (webcam)", f'<span style="display:inline-flex;align-items:center;gap:10px">'
+                                f'{hs_ui.heart_svg(None, 26)}-</span>', "Not measured yet", "", 0.26))
+    share = reviewed / len(checks) if checks else 0
+    tiles.append(hs_ui.tile("Reviewed by doctor", f'{reviewed} <span style="font-size:17px;color:#5A6B85">of {len(checks)}</span>', "",
+                            f'<div style="height:8px;border-radius:8px;background:#EEF4FF;overflow:hidden"><div style="width:{share:.0%};'
+                            f'height:8px;border-radius:8px;background:#1E6BFF;animation:hsGrow 1.4s ease-out .5s both"></div></div>', 0.34))
+    st.markdown('<div class="hs-tiles">' + "".join(tiles) + '</div>', unsafe_allow_html=True)
+
+    if not checks:
+        st.markdown('<div class="hs-kicker" style="margin-top:18px">How it works</div>' + login_steps(), unsafe_allow_html=True)
+        return
+    last = checks[0]
+    left, right = st.columns([1.1, 1], gap="medium")
+    with left:
         with card():
             st.markdown("**Your last check**")
-            result_card(last["result"], last.get("p_abnormal"), last["created"], last.get("likely_group"))
+            ai_focus(last, "focus_home", lambda: st.markdown(hs_ui.scan_strip(last["crop_path"]), unsafe_allow_html=True))
+            p = last.get("p_abnormal")
+            icon, bg, fg, bar, word, sub = RESULT_STYLE.get(last["result"], RESULT_STYLE["RETAKE"])
+            if p is not None:
+                shown, label = (1 - p, "normal") if last["result"] == "NORMAL" else (p, "abnormal")
+                ring = hs_ui.ring(shown, bar, bg, label)
+            else:
+                ring = ""
+            group = (f'<span style="font-size:15px;color:#33435E">Most likely group: <b style="color:#0F1E3D">'
+                     f'{html.escape(last["likely_group"])}</b></span>' if last.get("likely_group") and last["result"] == "ABNORMAL" else "")
+            st.markdown(f'<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:center">{ring}<div style="display:flex;'
+                        f'flex-direction:column;gap:8px;flex:1 1 160px"><span class="hs-badge" style="align-self:flex-start;background:{bg};'
+                        f'color:{fg};font-size:13px">{word.upper()}</span>{group}<span class="hs-tile-f">{last["created"]}</span></div></div>'
+                        + hs_ui.steps_html(bool(last.get("review_decision")), last.get("doctor_name")), unsafe_allow_html=True)
+            pdf_button(last, key="pdf_home")
+    with right:
+        with card():
             next_step_box(last)
+            rows = "".join(f'<div class="hs-list-row" style="animation-delay:{0.1 * k:.1f}s"><span>{c["created"]}</span>'
+                           f'{result_badge(c["result"])}<span style="color:{"#0E7A55" if c.get("review_decision") else "#0A56E8"};'
+                           f'font-weight:600">{"Reviewed" if c.get("review_decision") else "In review"}</span></div>'
+                           for k, c in enumerate(checks[:4]))
+            st.markdown('<div style="font-weight:800;margin:16px 0 8px">Recent checks</div>' + rows, unsafe_allow_html=True)
     if last_hr:
         with card():
             st.markdown("**Your last heart rate**")
@@ -543,7 +570,7 @@ def page_new_check():
                  ("ECG lines not clear (blurry photo)" if problem == "blurry" else "Not an ECG photo / grid not found"), width="stretch")
         images.append(img)
         crops.append(crop)
-    if st.button("🫀  Check ECG", width="stretch"):
+    if st.button("🫀  Check ECG", type="primary", width="stretch"):
         with st.spinner("Reading the ECG..."):
             results = [predictor.predict_photo(img) for img in images]
             decision = predictor.decide(results)
@@ -564,6 +591,7 @@ def page_new_check():
                            "Abnormal Heartbeat, History of MI. A guide only, not a diagnosis.")
             if st.session_state.get("last_check_id"):
                 saved = hs_store.get_check(st.session_state.last_check_id)
+                ai_focus(saved, f"focus_new_{saved['id']}")
                 next_step_box(saved)
                 st.success("Saved to your results. A doctor can now review it.")
                 pdf_button(saved, key="pdf_new")
@@ -608,7 +636,7 @@ def page_profile():
             sex = c2.selectbox("Sex", sexes, index=sexes.index(prof["sex"]) if prof.get("sex") in sexes else 0)
             phone = st.text_input("Phone", prof.get("phone") or "")
             notes = st.text_area("City, known health problems, note for the doctor", prof.get("notes") or "")
-            if st.form_submit_button("Save profile", width="stretch"):
+            if st.form_submit_button("Save profile", type="primary", width="stretch"):
                 hs_store.update_profile(user["id"], name, age, sex, phone, notes)
                 st.session_state.user["full_name"] = name.strip()
                 st.success("Profile saved.")
@@ -616,32 +644,126 @@ def page_profile():
 
 
 # ------------------------------------------------------------------ doctor pages
+AVATAR = {"ABNORMAL": ("#FDECEC", "#B4232A"), "NOT SURE": ("#FFF4DC", "#8A5300"), "NORMAL": ("#E1F5EC", "#0E7A55")}
+
+
+def initials(name):
+    parts = [w for w in name.replace("Dr.", "").split() if w]
+    return "".join(w[0] for w in parts[:2]).upper()
+
+
+def daily_counts(checks, test=lambda c: True, days=7):
+    out = []
+    for d in range(days - 1, -1, -1):
+        day = (datetime.now() - timedelta(days=d)).strftime("%Y-%m-%d")
+        out.append(sum(1 for c in checks if c["created"][:10] == day and test(c)))
+    return out
+
+
 def page_doctor_dashboard():
     user = st.session_state.user
     checks = hs_store.all_checks()
-    st.markdown(f'<div class="hs-kicker">DOCTOR DASHBOARD</div><div class="hs-hero">Hello, {user["full_name"]}</div>',
-                unsafe_allow_html=True)
-    st.write("")
     waiting = [c for c in checks if not c.get("review_decision")]
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("All checks", len(checks))
-    c2.metric("Waiting for review", len(waiting))
-    c3.metric("Abnormal", sum(c["result"] == "ABNORMAL" for c in checks))
-    c4.metric("Not sure", sum(c["result"] == "NOT SURE" for c in checks))
-    st.write("")
+    order = {"ABNORMAL": 0, "NOT SURE": 1, "NORMAL": 2}
+    queue = sorted(waiting, key=lambda c: (order.get(c["result"], 3), -c["id"]))
+
+    # a short pop-up for a new abnormal check (once per log-in)
+    if queue and queue[0]["result"] != "NORMAL" and st.session_state.get("toasted") != queue[0]["id"]:
+        st.session_state.toasted = queue[0]["id"]
+        st.toast(f"Check waiting: {queue[0]['patient_name']} · {queue[0]['result'].title()}", icon="🫀")
+
+    with st.container(key="dochead"):
+        a, b = st.columns([2, 1], vertical_alignment="center")
+        a.markdown(hs_ui.live_pill("LIVE · updates as patients send checks")
+                   + f'<div class="hs-hero" style="margin-top:6px">Hello, {html.escape(user["full_name"])} {hs_ui.STETHOSCOPE}</div>'
+                   + f'<p style="margin:0;color:#4F6180;font-size:15px">{len(waiting)} check{"s" if len(waiting) != 1 else ""} '
+                   f'waiting for you. Abnormal ones are at the top.</p>', unsafe_allow_html=True)
+        b.markdown(hs_ui.live_line(), unsafe_allow_html=True)
+
+    is_ab = lambda c: c["result"] == "ABNORMAL"
+    is_ns = lambda c: c["result"] == "NOT SURE"
+    tiles = [
+        hs_ui.tile("All checks", len(checks), f"from {len({c['user_id'] for c in checks})} patients", hs_ui.spark(daily_counts(checks)), 0.05),
+        hs_ui.tile('<span style="color:#E0ECFF">Waiting for review</span>', f'<span style="color:#fff">{len(waiting)}</span>',
+                   "", hs_ui.spark(daily_counts(waiting), "#FFFFFF", 0.7), 0.1, beam=True, bg="#1E6BFF"),
+        hs_ui.tile('<span style="display:inline-flex;align-items:center;gap:8px"><span class="hs-dot" style="background:#E5484D"></span>Abnormal</span>',
+                   f'<span style="color:#C4282E">{sum(map(is_ab, checks))}</span>', "AI found signs of a problem",
+                   hs_ui.spark(daily_counts(checks, is_ab), "#E5484D", 0.8), 0.15),
+        hs_ui.tile('<span style="display:inline-flex;align-items:center;gap:8px"><span class="hs-dot" style="background:#F0A01E"></span>Not sure</span>',
+                   f'<span style="color:#8A5300">{sum(map(is_ns, checks))}</span>', "AI asks for a doctor",
+                   hs_ui.spark(daily_counts(checks, is_ns), "#F0A01E", 0.9), 0.2),
+    ]
+    st.markdown('<div class="hs-tiles">' + "".join(tiles) + '</div>', unsafe_allow_html=True)
+
     with card():
-        st.markdown("**Checks to review first** (abnormal and not sure first, then the newest)")
-        order = {"ABNORMAL": 0, "NOT SURE": 1, "NORMAL": 2}
-        queue = sorted(waiting, key=lambda c: (order.get(c["result"], 3), -c["id"]))
-        if not queue:
-            st.write("Nothing waiting. 🎉")
-        for ch in queue[:10]:
-            a, b, c = st.columns([2.2, 1.2, 1])
-            a.markdown(f"**{ch['patient_name']}** · {ch['created']} {hr_line(ch['user_id'])}")
-            b.markdown(f"{RESULT_STYLE[ch['result']][0]} {ch['result'].title()} · {chance_text(ch)}")
-            if c.button("Review", key=f"rev_{ch['id']}", width="stretch"):
+        st.markdown('<div style="font-size:19px;font-weight:800">Checks to review first</div>'
+                    '<div class="hs-tile-f">Abnormal and not sure first, then the newest</div>', unsafe_allow_html=True)
+        counts = {k: sum(1 for c in queue if c["result"] == k) for k in order}
+        options = [f"All ({len(queue)})", f"Abnormal ({counts['ABNORMAL']})", f"Not sure ({counts['NOT SURE']})", f"Normal ({counts['NORMAL']})"]
+        pick = st.pills("Filter", options, default=options[0], label_visibility="collapsed", key="doc_filter") or options[0]
+        want = {1: "ABNORMAL", 2: "NOT SURE", 3: "NORMAL"}.get(options.index(pick))
+        rows = [c for c in queue if want is None or c["result"] == want]
+        if not rows:
+            st.write("Nothing waiting here. 🎉")
+        for k, ch in enumerate(rows[:10]):
+            bg, fg = AVATAR.get(ch["result"], ("#EEF4FF", "#0A56E8"))
+            hr = hs_store.latest_hr(ch["user_id"])
+            beat = (f'<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#5A6B85">'
+                    f'{hs_ui.heart_svg(hr["bpm"], 12)}{hr["bpm"]} BPM</span>') if hr else ""
+            a, b, c, d, e = st.columns([2.2, 1.4, 1.7, 1.3, 0.9], vertical_alignment="center")
+            a.markdown(f'<div style="display:flex;align-items:center;gap:10px;animation:hsFeed .45s ease-out {0.06 * k:.2f}s both">'
+                       f'<span class="hs-avatar" style="background:{bg};color:{fg}">{initials(ch["patient_name"])}</span>'
+                       f'<span style="display:flex;flex-direction:column"><b>{html.escape(ch["patient_name"])}</b>{beat}</span></div>',
+                       unsafe_allow_html=True)
+            p = ch.get("p_abnormal")
+            pct = "" if p is None else f" {(1 - p if ch['result'] == 'NORMAL' else p):.0%}"
+            b.markdown(f'<span class="hs-badge" style="background:{bg};color:{fg}">{ch["result"].title()}{pct}</span>',
+                       unsafe_allow_html=True)
+            c.markdown(f'<span style="font-size:14px">{html.escape(ch.get("likely_group") or "—") if ch["result"] == "ABNORMAL" else "—"}</span>',
+                       unsafe_allow_html=True)
+            d.markdown(f'<span style="font-size:14px;color:#5A6B85">{ch["created"]}</span>', unsafe_allow_html=True)
+            if e.button("Review", key=f"rev_{ch['id']}", type="primary" if k == 0 else "secondary", width="stretch"):
                 st.session_state.review_id = ch["id"]
                 st.switch_page(PAGES["review"])
+
+    c1, c2, c3 = st.columns(3, gap="medium")
+    with c1:
+        with card():
+            st.markdown("**Checks this week**")
+            days = [(datetime.now() - timedelta(days=d)) for d in range(6, -1, -1)]
+            df = pd.DataFrame({"Day": [d.strftime("%a") for d in days], "Checks": daily_counts(checks),
+                               "Today": [d == days[-1] for d in days]})
+            chart = alt.Chart(df).mark_bar(cornerRadiusTopLeft=8, cornerRadiusTopRight=8, size=26).encode(
+                x=alt.X("Day:N", sort=None, title=None, axis=alt.Axis(labelColor="#5A6B85", ticks=False, domainColor="#E3ECF8", labelAngle=0)),
+                y=alt.Y("Checks:Q", title=None, axis=alt.Axis(labelColor="#5A6B85", gridColor="#EEF2F8", domain=False, ticks=False, tickMinStep=1)),
+                color=alt.condition("datum.Today", alt.value("#1E6BFF"), alt.value("#BFD6FF")))
+            st.altair_chart(chart.properties(height=200, background="transparent").configure_view(strokeWidth=0), width="stretch")
+    with c2:
+        with card():
+            st.markdown("**Results split**")
+            st.markdown(hs_ui.split_bars([
+                ("Normal", sum(c["result"] == "NORMAL" for c in checks), "#12A37A", "#E1F5EC"),
+                ("Abnormal", sum(map(is_ab, checks)), "#E5484D", "#FDECEC"),
+                ("Not sure", sum(map(is_ns, checks)), "#F0A01E", "#FFF4DC")]), unsafe_allow_html=True)
+    with c3:
+        with card():
+            events = []
+            for ch in checks[:8]:
+                colour = RESULT_STYLE.get(ch["result"], RESULT_STYLE["RETAKE"])[3]
+                events.append((ch["created"], colour, f'<b>{html.escape(ch["patient_name"])}</b> sent an ECG · {ch["result"].title()}'))
+                if ch.get("review_time"):
+                    events.append((ch["review_time"], "#1E6BFF", f'{html.escape(ch.get("doctor_name") or "A doctor")} reviewed '
+                                                              f'<b>{html.escape(ch["patient_name"])}</b> · {html.escape(ch["review_decision"])}'))
+            for h in hs_store.all_hr_checks()[:5]:
+                events.append((h["created"], "#E5484D", f'<b>{html.escape(h["patient_name"])}</b> measured heart rate · '
+                                                       f'{h["bpm"] if h["bpm"] else "retake"}{" BPM" if h["bpm"] else ""}'))
+            events.sort(key=lambda e: e[0], reverse=True)
+            feed = "".join(f'<li style="animation-delay:{0.9 + 0.25 * k:.2f}s"><span class="hs-dot" style="margin-top:5px;background:{c}"></span>'
+                           f'<span>{t}<br><small>{w}</small></span></li>' for k, (w, c, t) in enumerate(events[:5]))
+            st.markdown('<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">'
+                        '<b>Live activity</b>' + hs_ui.live_pill("LIVE") + '</div>'
+                        + (f'<ul class="hs-feed">{feed}</ul>' if feed else '<span class="hs-tile-f">Nothing yet.</span>'),
+                        unsafe_allow_html=True)
 
 
 def page_doctor_review():
@@ -661,7 +783,7 @@ def page_doctor_review():
     with c1:
         with card():
             st.image(ch["photo_path"], caption="Patient's photo", width="stretch")
-            st.image(ch["crop_path"], caption="ECG grid the AI read", width="stretch")
+            ai_focus(ch, f"focus_rev_{cid}", lambda: st.image(ch["crop_path"], caption="ECG grid the AI read", width="stretch"))
     with c2:
         with card():
             st.markdown(f"**{ch['patient_name']}** · age {ch.get('age') or '-'} · {ch.get('sex') or '-'}")
@@ -680,7 +802,7 @@ def page_doctor_review():
                 decision = st.radio("Your decision", REVIEW_CHOICES,
                                     index=REVIEW_CHOICES.index(current) if current in REVIEW_CHOICES else 0)
                 note = st.text_area("Note for the patient", ch.get("review_note") or "")
-                if st.form_submit_button("Save review", width="stretch"):
+                if st.form_submit_button("Save review", type="primary", width="stretch"):
                     hs_store.save_review(cid, user["id"], decision, note)
                     st.session_state.review_saved = cid
                     st.rerun()
@@ -700,7 +822,7 @@ def page_doctor_patients():
     df["Last heart rate"] = df["Last heart rate"].map(lambda b: f"{int(b)} BPM" if pd.notna(b) else "-")
     df["Last result"] = df["Last result"].map(lambda r: RESULT_LABEL.get(r, "No checks yet"))
     colour = {v: RESULT_STYLE[k][3] for k, v in RESULT_LABEL.items()}
-    styled = df.style.map(lambda v: f"color: {colour.get(v, '#E3FAF8')}; font-weight: 700", subset=["Last result"])
+    styled = df.style.map(lambda v: f"color: {colour.get(v, '#5A6B85')}; font-weight: 700", subset=["Last result"])
     st.dataframe(styled, hide_index=True, width="stretch")
     pick = st.selectbox("Open a patient", [p["id"] for p in patients],
                         format_func=lambda i: next(p["full_name"] for p in patients if p["id"] == i))
@@ -736,6 +858,7 @@ def page_about():
 # ------------------------------------------------------------------ navigation
 get_predictor()
 if "user" not in st.session_state:
+    st.markdown(hs_ui.NO_SIDEBAR_CSS, unsafe_allow_html=True)
     st.navigation([st.Page(page_login, title="Log in", icon="🫀")], position="hidden").run()
     st.stop()
 
@@ -752,14 +875,16 @@ else:
              "results": st.Page(page_my_results, title="My results", icon="📈"),
              "profile": st.Page(page_profile, title="My profile", icon="👤"),
              "about": st.Page(page_about, title="About the AI", icon="ℹ️")}
+st.markdown(hs_ui.SIDEBAR_CSS.get(user["role"], hs_ui.SIDEBAR_CSS["patient"]) + hs_ui.SIDEBAR_COMMON, unsafe_allow_html=True)
 with st.sidebar:
-    st.markdown(f"## 🫀 {APP_NAME}")
+    with st.container(key="sidebrand"):          # placed at the top of the menu by the style in hs_ui.py
+        st.markdown(hs_ui.brand_html(dark=True), unsafe_allow_html=True)
     st.markdown(f"**{user['full_name']}** · {user['role']}")
 nav = st.navigation(list(PAGES.values()))
 
 
 def log_out():
-    for k in ["user", "last_decision", "last_check_id", "review_id", "review_saved", "hr_go", "hr_saved"]:
+    for k in ["user", "last_decision", "last_check_id", "review_id", "review_saved", "hr_go", "hr_saved", "toasted", "doc_filter"]:
         st.session_state.pop(k, None)
 
 

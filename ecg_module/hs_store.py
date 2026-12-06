@@ -204,3 +204,11 @@ def latest_hr(user_id, reliable_only=True):
         row = c.execute(f"SELECT * FROM hr_checks WHERE user_id=?{extra} ORDER BY id DESC LIMIT 1",
                         (user_id,)).fetchone()
     return dict(row) if row else None
+
+
+def all_hr_checks():
+    """Every heart-rate check with the patient's name, newest first (for the doctor's live activity)."""
+    with _conn() as c:
+        rows = c.execute("""SELECT h.*, u.full_name AS patient_name FROM hr_checks h JOIN users u ON u.id=h.user_id
+                            ORDER BY h.id DESC""").fetchall()
+    return [dict(r) for r in rows]

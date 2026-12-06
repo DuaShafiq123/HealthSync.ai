@@ -1,9 +1,10 @@
+# HealthSync look: white and blue (see hs_ui.py). Blue is the main colour of Streamlit's own controls.
 [theme]
-base = "dark"
-primaryColor = "#FFFFFF"
-backgroundColor = "#0F5257"
-secondaryBackgroundColor = "#14666C"
-textColor = "#FFFFFF"
+base = "light"
+primaryColor = "#1E6BFF"
+backgroundColor = "#F3F7FD"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#0F1E3D"
 
 [client]
 toolbarMode = "viewer"
