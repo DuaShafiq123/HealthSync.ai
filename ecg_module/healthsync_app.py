@@ -242,7 +242,9 @@ def guard_status_html(guard):
     return (f'<div class="hs-next" style="margin-top:0"><div class="hs-next-t">Step 1 of 2 · Is it you, live?</div>'
             f'{big}<div class="hs-big" style="font-size:22px">{html.escape(guard.prompt)}</div>'
             f'<div class="hs-doc">We check that the person in front of the camera is the account owner and is live '
-            f'(a random head turn). Then the heart rate is measured.</div></div>')
+            f'(a random head turn). Then the heart rate is measured.</div>'
+            + (f'<div class="hs-doc"><b>Test numbers:</b> {html.escape(guard.numbers_text())}</div>'
+               if hs_guard.SHOW_NUMBERS and guard.numbers_text() else "") + '</div>')
 
 
 def run_hr_check(cam_index, picture_slot, status_slot, bar_slot, guard):
@@ -350,6 +352,8 @@ def page_hr_check():
                 st.markdown("**Your heart-rate result**")
                 hr_card(saved)
                 st.success("Saved to your results. Your doctor can see it.")
+                if hs_guard.SHOW_NUMBERS and st.session_state.get("hr_numbers"):
+                    st.caption("Test numbers: " + st.session_state.hr_numbers)
         return
     st.button("■  Stop", width="stretch", key="hr_stop")       # any click restarts the page, which stops the camera
     with card():
@@ -362,6 +366,9 @@ def page_hr_check():
         if guard.skipped_note:
             st.caption(guard.skipped_note)
         report, error = run_hr_check(int(cam), picture_slot, status_slot, bar_slot, guard)
+    st.session_state.hr_numbers = guard.numbers_text()
+    if hs_guard.SHOW_NUMBERS and guard.numbers_text():
+        st.caption("Test numbers: " + guard.numbers_text())
     if error:
         st.error(error)                                   # nothing is saved to the patient's history
         return

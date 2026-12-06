@@ -550,6 +550,9 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
   of the glow is on the heart-line rows (writing box, margins, shadow) the app warns. Grad-CAM shows where, not why,
   and the app says so. Lead names assume the photo is turned the right way. Tested on 4 saved crops: correct row
   found; a partial crop (3 rows) gets no lead names; glow put on the margin gets the warning.
+  Fix (same day): on P45 (whole page in the crop) the ruled header line was counted as a 5th heart line, so line
+  numbers were off by one and no lead names were given. Now, if more than 4 rows are found, the end row (top or
+  bottom) with the fewest heartbeat spikes is dropped. Re-tested on 7 saved crops: P45 now 4 rows, others unchanged.
 - Face check for heart rate (`hs_guard.py`, new table `face_codes`): the first good heart-rate check of an account
   saves a face code (SFace, 128 numbers, no picture). Later checks only run if the face matches (cosine >= 0.363,
   OpenCV model notes), only one face may be in the picture, and the face is re-checked every second during the
@@ -568,6 +571,15 @@ Only the important decisions, and why each one was taken. Newest at the bottom.
   same blue buttons; more checks (eyelid, mouth, voice) can be added as more cards.
 - Limit: head-turn direction and face matching were tested on a still test image and in code only, not yet with a
   real person on the laptop webcam. Test once: if "turn LEFT" accepts a right turn, set TURN_SIGN = -1.
+- Live webcam test (6 Dec 2026, evening): all steps worked except two. (a) Person A's sister passed the face check at
+  the 0.363 limit -> limit raised to 0.45 for now. (b) A real person (first check, Ali Raza, room with a bright window)
+  was stopped by the background check (face trust 57) -> background rule made gentler: face must not be weaker than
+  the background (margin 20 -> 0), "same beat" needs background >= 50 and within 3 BPM, stop only if more than half
+  of the background checks are bad (was 35%). Simulation after the change: live faces pass, also with a flickering,
+  brightness-changing room; a still photo is now caught by the background check only sometimes, but the head-turn
+  step still stops every photo. SHOW_NUMBERS (on for testing) shows the face-match score and the background numbers,
+  so the limits can be set from our own faces. Limit to say openly: very similar siblings or twins may still pass
+  a single-webcam face check (phone face unlock has the same known limit).
 
 ## Open items
 - [x] Check after the first run: after cropping, are all 12 leads fully visible and is all text removed (step 3 picture)?

@@ -112,7 +112,28 @@ def heart_rows(mask):
     if start is not None:
         rows.append((start, h))
     edge = 0.035 * h
-    return [(a, b) for a, b in rows if b - a >= 4 and a > edge and b < h - edge]
+    rows = [(a, b) for a, b in rows if b - a >= 4 and a > edge and b < h - edge]
+    # More than 4 rows: the extra ones are ruled lines or writing of the report header (top) or footer (bottom).
+    # Heart lines have heartbeat spikes (tall, narrow up-down strokes), so drop the end row with the fewest spikes.
+    while len(rows) > 4:
+        spacing = float(np.median(np.diff([r[0] for r in rows])))
+        first, last = spike_count(mask, rows[0], spacing), spike_count(mask, rows[-1], spacing)
+        rows = rows[1:] if first <= last else rows[:-1]
+    return rows
+
+
+def spike_count(mask, row, spacing):
+    """How many tall, narrow up-down strokes (heartbeats) a row has. Straight lines and writing have almost none."""
+    top, bottom = row
+    centre, half = (top + bottom) // 2, int(0.45 * spacing)
+    window = mask[max(centre - half, 0):centre + half] > 0
+    longest = np.zeros(window.shape[1], int)
+    current = np.zeros(window.shape[1], int)
+    for line in window:                                   # longest unbroken dark run in each column
+        current = np.where(line, current + 1, 0)
+        longest = np.maximum(longest, current)
+    tall = (longest >= max(8, 0.22 * spacing)).astype(int)
+    return int((np.diff(np.concatenate([[0], tall])) == 1).sum())
 
 
 def _spot_text(row_no, n_rows, parts, standard):
@@ -129,8 +150,9 @@ def _spot_text(row_no, n_rows, parts, standard):
         if LEAD_VIEW[lead] not in views:
             views.append(LEAD_VIEW[lead])
     name = "lead " + leads[0] if len(leads) == 1 else "leads " + " and ".join(leads)
+    verb = "looks" if len(leads) == 1 else "look"
     return (f"Mostly on {where}. On a standard 12-lead printout this is usually {name}, "
-            f"which looks at {' and '.join(views)}.")
+            f"which {verb} at {' and '.join(views)}.")
 
 
 def focus_reason(crop, cam, result):

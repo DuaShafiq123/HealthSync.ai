@@ -41,12 +41,14 @@ from hr_engine import FS, bandpass, estimate_bpm, pos_signal, snr_to_quality   #
 FACE_CHECK = True
 HEAD_TURN_CHECK = True
 BACKGROUND_CHECK = True
+SHOW_NUMBERS = True         # testing: show face-match and background numbers on screen; set False for the demo
 
 # ---------------- settings ----------------
 FACE_DIR = os.path.join(HERE, "models", "face")
 DETECT_MODEL = os.path.join(FACE_DIR, "face_detection_yunet_2023mar.onnx")
 RECOG_MODEL = os.path.join(FACE_DIR, "face_recognition_sface_2021dec.onnx")
-SAME_PERSON = 0.363         # SFace cosine similarity limit from the OpenCV model notes
+SAME_PERSON = 0.45          # SFace cosine similarity: same person if >= this. OpenCV's notes say 0.363, but in our
+                            # test a sister passed at that level, so it is stricter. Tune with SHOW_NUMBERS (see D39).
 ENROL_SAMPLES = 8           # face codes averaged to make the saved code
 CHECK_EVERY = 1.0           # seconds between identity checks during the measurement
 STRIKES_TO_STOP = 3         # this many failed identity checks in a row stop the measurement
@@ -56,10 +58,11 @@ STEP_TIME = 12.0            # seconds allowed for each head-turn step
 # In the raw webcam picture (not mirrored), turning to YOUR left moves the nose to the RIGHT side of the picture.
 # If the app ever asks "left" and accepts "right", change this to -1.
 TURN_SIGN = 1
-BG_SAME_BPM = 5.0           # background beat this close to the face beat ...
-BG_MIN_QUALITY = 45         # ... and this strong (0-100) counts as "screen-like"
-BG_FACE_MARGIN = 20         # the face signal must be at least this much stronger (0-100) than the background
-BG_SHARE_TO_STOP = 0.35     # more than about a third of the background checks not live-like -> stop
+BG_SAME_BPM = 3.0           # background beat this close to the face beat ...
+BG_MIN_QUALITY = 50         # ... and this strong (0-100) counts as "screen-like"
+BG_FACE_MARGIN = 0          # the face signal must not be weaker than the background (was 20: stopped a real person
+                            # in a room with a bright window, 6 Dec 2026)
+BG_SHARE_TO_STOP = 0.5      # more than half of the background checks not live-like -> stop
 
 
 def models_ready():
@@ -136,6 +139,8 @@ class HRGuard:
         self.bg_log = []                              # (face bpm, face quality, background bpm, background quality)
         self.last_bg_est = 0.0
         self.skipped_note = "" if self.ready else "Face checks are off (face model files not found)."
+        self.last_score = None                        # last face-match score (0-1), shown when SHOW_NUMBERS is on
+        self.scores = []                              # all face-match scores of this check
 
     # ---------- shared ----------
     def _identity(self, frame):
@@ -147,9 +152,28 @@ class HRGuard:
             return None, "Only the patient should be in front of the camera (more than one face was seen)."
         face = faces[0]
         if FACE_CHECK and self.reference() is not None:
-            if similarity(self.tool.code(frame, face), self.reference()) < SAME_PERSON:
+            self._score(similarity(self.tool.code(frame, face), self.reference()))
+            if self.last_score < SAME_PERSON:
                 return face, "This does not look like the person who owns this account."
         return face, ""
+
+    def _score(self, value):
+        self.last_score = round(float(value), 2)
+        self.scores.append(self.last_score)
+
+    def numbers_text(self):
+        """Short text with the test numbers (only used when SHOW_NUMBERS is on)."""
+        parts = []
+        if self.scores:
+            parts.append(f"face match now {self.last_score:.2f} (lowest {min(self.scores):.2f}, "
+                         f"highest {max(self.scores):.2f}, limit {SAME_PERSON})")
+        if self.bg_log:
+            bad = sum(self.bg_votes)
+            face_q = int(np.median([r[1] for r in self.bg_log]))
+            bg_q = int(np.median([r[3] for r in self.bg_log]))
+            parts.append(f"background checks not live-like: {bad} of {len(self.bg_votes)} "
+                         f"(face signal {face_q}/100, background {bg_q}/100, middle values)")
+        return " · ".join(parts)
 
     def reference(self):
         """The saved face code, or (first check) the one made at the start of this check."""
@@ -181,7 +205,8 @@ class HRGuard:
                 return False, ""
             code = self.tool.code(frame, face)
             if self.saved_code is not None:
-                if FACE_CHECK and similarity(code, self.saved_code) < SAME_PERSON:
+                self._score(similarity(code, self.saved_code))
+                if FACE_CHECK and self.last_score < SAME_PERSON:
                     self.strikes += 1
                     if self.strikes >= STRIKES_TO_STOP:
                         return True, ("This does not look like the person who owns this account. "
@@ -203,7 +228,10 @@ class HRGuard:
         if self.phase in ("turn", "back"):            # random head turns
             if FACE_CHECK and now - self.last_check >= CHECK_EVERY:      # still the same person?
                 self.last_check = now
-                if similarity(self.tool.code(frame, face), self.reference()) < SAME_PERSON and abs(turn) < STRAIGHT_LIMIT:
+                score = similarity(self.tool.code(frame, face), self.reference())
+                if abs(turn) < STRAIGHT_LIMIT:
+                    self._score(score)
+                if score < SAME_PERSON and abs(turn) < STRAIGHT_LIMIT:
                     return True, ("A different person came in front of the camera. "
                                   "The heart-rate check was stopped and nothing was saved.")
             if now - self.step_start > STEP_TIME:
