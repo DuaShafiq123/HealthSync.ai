@@ -37,6 +37,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.medical</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSHumanReadableCopyright</key><string>HealthSync AI, FAST NUCES Karachi. Research prototype, not a medical device.</string>
+  <key>NSCameraUsageDescription</key><string>Staff take a heart-rate reading from the patient's face with the camera, and photos of paper ECGs.</string>
   <key>NSMicrophoneUsageDescription</key><string>The scribe records the consultation (with the patient's consent) to write the note.</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>ScribeProjectDir</key><string>$PROJECT</string>
