@@ -857,7 +857,11 @@ function store(k, v) { try { v === undefined ? null : localStorage.setItem(k, v)
 
 async function api(path, opts = {}) {
   const r = await fetch(path, opts);
-  if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error("Enter the access code"); }
+  if (r.status === 401 && path !== "/api/login") {
+    // the login mode may have changed since this page loaded (e.g. the first account was just made): ask again
+    me = await fetch("/api/me").then(x => x.json()).catch(() => me);
+    showLogin(); throw new Error("Please log in");
+  }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Error ${r.status}`);
   return body;
