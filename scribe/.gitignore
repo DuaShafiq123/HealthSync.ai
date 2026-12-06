@@ -12,3 +12,4 @@ eval_results/
 # fine-tuned speech models (large binaries)
 models/
 mac/build/
+demo_accounts.local.md
