@@ -210,8 +210,14 @@ def hr_status_html(res, meas, waited):
     bpm = f"{res.bpm:.0f} BPM" if res.bpm is not None else "-- BPM"
     tip = f'<div class="hs-doc">{html.escape(res.status)}</div>' if res.status else ""
     colour = HR_COLOUR.get(res.label, "#FFFFFF")
+    so_far = ""
+    if meas is not None and meas.readings:
+        now_result = meas.final()
+        if now_result.get("bpm") is not None:
+            so_far = (f'<div class="hs-doc" style="font-size:15px">Result so far: '
+                      f'<b>{now_result["bpm"]} BPM</b> (middle of {now_result["readings"]} readings)</div>')
     return (f'<div class="hs-next" style="margin-top:0"><div class="hs-next-t">{html.escape(phase)}</div>'
-            f'<div class="hs-big">{bpm}</div>'
+            f'<div class="hs-big">{bpm}</div>{so_far}'
             f'<div class="hs-doc">Trust now: <b style="color:{colour}">{res.quality}/100 ({res.label})</b>'
             f' · {int(waited)} s</div>{tip}</div>')
 
